@@ -1,0 +1,168 @@
+"""SQLAlchemy 2.0 async 模型 —— 对应技术设计文档 §4.2 全部 8 张表。
+
+cards 表字段与 py-fsrs 的 Card 数据类一一对应（state/due/stability/...），
+读写直接互转，业务层不另造状态。
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    SmallInteger,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+    text,
+)
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class Wordbook(Base):
+    __tablename__ = "wordbooks"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, nullable=False, default=1)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    is_builtin: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    is_current: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class Word(Base):
+    __tablename__ = "words"
+    __table_args__ = (
+        UniqueConstraint("wordbook_id", "headword"),
+        Index("idx_words_book_pos", "wordbook_id", "position"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    wordbook_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("wordbooks.id", ondelete="CASCADE"), nullable=False
+    )
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    headword: Mapped[str] = mapped_column(Text, nullable=False)
+    phonetic: Mapped[str | None] = mapped_column(Text)
+    definition_cn: Mapped[str | None] = mapped_column(Text)
+    definition_en: Mapped[str | None] = mapped_column(Text)
+    senses: Mapped[list | None] = mapped_column(JSON)
+    example_en: Mapped[str | None] = mapped_column(Text)
+    example_cn: Mapped[str | None] = mapped_column(Text)
+    variants: Mapped[dict | None] = mapped_column(JSON)
+    filled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+
+class Card(Base):
+    __tablename__ = "cards"
+    __table_args__ = (
+Index(
+        "idx_cards_due",
+        "user_id",
+        "due",
+        postgresql_where=text("suspended = FALSE"),
+    ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, nullable=False, default=1)
+    word_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("words.id", ondelete="CASCADE"), nullable=False, unique=True
+    )
+    state: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0)
+    due: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    stability: Mapped[float] = mapped_column(nullable=False, default=0.0)
+    difficulty: Mapped[float] = mapped_column(nullable=False, default=0.0)
+    elapsed_days: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    scheduled_days: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    reps: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    lapses: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_review: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    suspended: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+
+class ReviewLog(Base):
+    __tablename__ = "review_logs"
+    __table_args__ = (Index("idx_logs_time", "review_datetime"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    card_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("cards.id", ondelete="CASCADE"), nullable=False
+    )
+    rating: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    mode: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0)
+    review_datetime: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    scheduled_datetime: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    elapsed_days: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class PendingWord(Base):
+    __tablename__ = "pending_words"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    word_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("words.id", ondelete="CASCADE"), nullable=False
+    )
+    retries: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_error: Mapped[str | None] = mapped_column(Text)
+
+
+class Sentence(Base):
+    __tablename__ = "sentences"
+    __table_args__ = (Index("idx_sentences_time", "user_id", "created_at"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, nullable=False, default=1)
+    word_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("words.id", ondelete="CASCADE"), nullable=False
+    )
+    sentence: Mapped[str] = mapped_column(Text, nullable=False)
+    grade: Mapped[int | None] = mapped_column(SmallInteger)
+    comment: Mapped[str | None] = mapped_column(Text)
+    translation: Mapped[str | None] = mapped_column(Text)
+    model: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class Setting(Base):
+    __tablename__ = "settings"
+
+    user_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, default=1)
+    theme: Mapped[str] = mapped_column(Text, nullable=False, default="system")
+    sentence_mode: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    push_spell: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    show_phonetic: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+
+class Ecdict(Base):
+    __tablename__ = "ecdict"
+    __table_args__ = (Index("idx_ecdict_word_lower", text("lower(word)")),)
+
+    word: Mapped[str] = mapped_column(Text, primary_key=True)
+    phonetic: Mapped[str | None] = mapped_column(Text)
+    definition: Mapped[str | None] = mapped_column(Text)
+    translation: Mapped[str | None] = mapped_column(Text)
+    pos: Mapped[str | None] = mapped_column(Text)
+    exchange: Mapped[str | None] = mapped_column(Text)
+    tag: Mapped[str | None] = mapped_column(Text)
+    bnc: Mapped[int | None] = mapped_column(Integer)
+    frq: Mapped[int | None] = mapped_column(Integer)

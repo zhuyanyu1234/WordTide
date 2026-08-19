@@ -12,6 +12,9 @@ from app.schemas import ImportProgress
 router = APIRouter(prefix="/api/import", tags=["import"])
 
 
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
+
+
 @router.post("", response_model=dict[str, str])
 async def import_file(
     file: UploadFile,
@@ -19,6 +22,11 @@ async def import_file(
 ) -> dict[str, str]:
     """上传文件并启动异步导入，返回 {"task_id": "xxx"}。"""
     raw = await file.read()
+    if len(raw) > MAX_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail=f"文件过大，最大 {MAX_UPLOAD_BYTES // 1024 // 1024} MB",
+        )
     task_id = import_service.start_import(
         async_session, wordbook_id, file.filename or "import.txt", raw
     )

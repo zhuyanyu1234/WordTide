@@ -321,6 +321,40 @@ export default function WordbooksPage() {
                       <Upload />
                       导入
                     </Button>
+                    {book.is_current && book.word_count > 0 && (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="default"
+                          onClick={() =>
+                            (window.location.href = `/study?mode=learn&book=${book.id}`)
+                          }
+                        >
+                          <Play />
+                          学习
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            (window.location.href = `/study?mode=browse&book=${book.id}`)
+                          }
+                        >
+                          <BookOpen />
+                          浏览
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            (window.location.href = `/study?mode=spell&book=${book.id}`)
+                          }
+                        >
+                          <Pencil />
+                          拼写
+                        </Button>
+                      </>
+                    )}
                   </div>
 
                   {/* 导入面板（展开/收起） */}

@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Env
+.env
+.env.local
+
+# Data
+*.csv
+data/
+pgdata/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+
+# Backup
+*.dump
+*.sql.gz
