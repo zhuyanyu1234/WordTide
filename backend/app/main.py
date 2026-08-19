@@ -1,7 +1,8 @@
-"""WordTide 后端入口：FastAPI 应用实例 + CORS + 健康检查。
+"""WordTide 后端入口：FastAPI 应用实例 + CORS + 健康检查。"""
 
-对应技术设计文档 §1/§3：后端 localhost:8000，前端 localhost:3000。
-"""
+from dotenv import load_dotenv
+
+load_dotenv()
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
