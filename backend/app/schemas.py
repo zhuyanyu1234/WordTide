@@ -93,3 +93,151 @@ class PaginatedWords(BaseModel):
     total: int
     page: int
     page_size: int
+
+
+# ── Feed / Review ──────────────────────────────────────
+
+
+class FSRSInfo(BaseModel):
+    difficulty: float = 0.0
+    stability: float = 0.0
+    reps: int = 0
+    lapses: int = 0
+    retrievability: float = 0.0
+    state: int = 0
+    model_config = {"from_attributes": True}
+
+
+class FeedCardOut(BaseModel):
+    """单张卡片数据（GET /api/feed 返回）"""
+    card_id: int
+    word_id: int
+    headword: str
+    phonetic: str | None = None
+    definition_cn: str | None = None
+    senses: list[object] | None = None
+    example_en: str | None = None
+    example_cn: str | None = None
+    variants: dict[str, str] | None = None
+    is_new: bool = True
+    early_review: bool = False
+    spell: bool = False
+    fsrs: FSRSInfo
+
+
+class QueueInfo(BaseModel):
+    due_remaining: int = 0
+    new_remaining: int = 0
+
+
+class FeedResponse(BaseModel):
+    cards: list[FeedCardOut]
+    queue_info: QueueInfo
+
+
+class ReviewRequest(BaseModel):
+    card_id: int
+    rating: int = Field(ge=1, le=4, description="1=Again 2=Hard 3=Good 4=Easy")
+    mode: int = Field(default=0, ge=0, le=2, description="0=刷卡 1=浏览 2=拼写")
+
+
+class ReviewResponse(BaseModel):
+    card_id: int
+    next_due: datetime
+    state: int
+
+
+# ── 设置 ──────────────────────────────────────────────
+
+
+class SettingsOut(BaseModel):
+    theme: str
+    sentence_mode: bool
+    push_spell: bool
+    show_phonetic: bool
+    llm_available: bool
+
+
+class SettingsUpdate(BaseModel):
+    theme: str | None = None
+    sentence_mode: bool | None = None
+    push_spell: bool | None = None
+    show_phonetic: bool | None = None
+
+
+# ── 快速浏览（F-BROWSE） ──────────────────────────────
+
+
+class BrowseItem(BaseModel):
+    """单条浏览词条（GET /api/browse 返回）— 纯读，不产生任何写操作。"""
+
+    id: int
+    wordbook_id: int
+    position: int
+    headword: str
+    phonetic: str | None = None
+    definition_cn: str | None = None
+    senses: list | None = None
+    example_en: str | None = None
+    example_cn: str | None = None
+    variants: dict[str, str] | None = None
+
+    model_config = {"from_attributes": True}
+
+
+class BrowseResponse(BaseModel):
+    """游标分页响应：next_cursor 为下一页起点（position > cursor）。"""
+
+    items: list[BrowseItem]
+    next_cursor: int | None = None
+    has_more: bool = False
+    total: int = 0
+
+
+# ── 拼写测试（F-SPELL） ────────────────────────────────
+
+
+class SpellSessionItem(BaseModel):
+    """单道拼写题（GET /api/spell/session 返回）。card_id 可空（无卡词用 word_id 即可）。"""
+
+    word_id: int
+    card_id: int | None = None
+    headword: str
+    phonetic: str | None = None
+    definition_cn: str | None = None
+    senses: list | None = None
+    example_en: str | None = None
+    example_cn: str | None = None
+    variants: dict[str, str] | None = None
+
+
+class SpellSessionResponse(BaseModel):
+    items: list[SpellSessionItem]
+    total: int = 0
+
+
+class SpellCheckRequest(BaseModel):
+    word_id: int
+    answer: str = Field(min_length=1, max_length=200)
+    writeback: bool = False
+
+
+class SpellCheckResponse(BaseModel):
+    correct: bool
+    expected: str
+    accepted: list[str]
+
+
+# ── 造句 ──────────────────────────────────────────────
+
+
+class SentenceEvaluateRequest(BaseModel):
+    word_id: int
+    sentence: str = Field(min_length=1, max_length=1000)
+
+
+class SentenceEvaluation(BaseModel):
+    sentence_id: int
+    grade: int | None = None
+    comment: str | None = None
+    translation: str | None = None

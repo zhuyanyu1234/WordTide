@@ -7,7 +7,16 @@ load_dotenv()
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.routers import import_routes, wordbooks
+from app.routers import (
+    browse_routes,
+    feed_routes,
+    import_routes,
+    sentences_routes,
+    settings_routes,
+    spell_routes,
+    stats_routes,
+    wordbooks,
+)
 
 app = FastAPI(title="WordTide API", version="0.1.0")
 
@@ -29,3 +38,9 @@ async def healthz() -> dict[str, str]:
 
 app.include_router(wordbooks.router)
 app.include_router(import_routes.router)
+app.include_router(feed_routes.router)
+app.include_router(settings_routes.router)
+app.include_router(sentences_routes.router)
+app.include_router(stats_routes.router)
+app.include_router(browse_routes.router)
+app.include_router(spell_routes.router)

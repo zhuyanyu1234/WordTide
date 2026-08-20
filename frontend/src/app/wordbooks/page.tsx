@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { ImportPanel } from "@/components/ImportPanel";
 import { wordbooksApi, type Wordbook } from "@/lib/api";
@@ -10,6 +11,7 @@ import {
   Check,
   Loader2,
   Pencil,
+  Play,
   Plus,
   Trash2,
   Upload,
@@ -75,6 +77,7 @@ const inputClass =
   "mt-4 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
 export default function WordbooksPage() {
+  const router = useRouter();
   const [books, setBooks] = useState<Wordbook[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -100,25 +103,8 @@ export default function WordbooksPage() {
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    const load = async () => {
-      try {
-        const data = await wordbooksApi.list();
-        if (cancelled) return;
-        setBooks(data);
-        setError(null);
-      } catch {
-        if (cancelled) return;
-        setError("加载词书列表失败，请确认后端服务已启动");
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    };
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    void refresh();
+  }, [refresh]);
 
   const handleCreate = async () => {
     const name = newName.trim();
@@ -326,9 +312,7 @@ export default function WordbooksPage() {
                         <Button
                           size="sm"
                           variant="default"
-                          onClick={() =>
-                            (window.location.href = `/study?mode=learn&book=${book.id}`)
-                          }
+                          onClick={() => router.push(`/study?mode=learn&book=${book.id}`)}
                         >
                           <Play />
                           学习
@@ -336,22 +320,10 @@ export default function WordbooksPage() {
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() =>
-                            (window.location.href = `/study?mode=browse&book=${book.id}`)
-                          }
+                          onClick={() => router.push(`/study?mode=browse&book=${book.id}`)}
                         >
                           <BookOpen />
                           浏览
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() =>
-                            (window.location.href = `/study?mode=spell&book=${book.id}`)
-                          }
-                        >
-                          <Pencil />
-                          拼写
                         </Button>
                       </>
                     )}

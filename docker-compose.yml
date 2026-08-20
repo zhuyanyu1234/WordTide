@@ -2,10 +2,11 @@ services:
   db:
     image: postgres:16
     container_name: wordtide-db
+    # docker compose 会读取仓库根目录的 .env 文件；这里的账号密码需与 backend/.env 中的 DB_URL 一致
     environment:
       POSTGRES_DB: wordtide
-      POSTGRES_USER: user_7rYBPC
-      POSTGRES_PASSWORD: password_K7jJhP
+      POSTGRES_USER: ${POSTGRES_USER:-wordtide}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-wordtide}
     ports:
       - "5432:5432"
     volumes:

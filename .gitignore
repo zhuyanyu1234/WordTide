@@ -30,3 +30,6 @@ pgdata/
 # Backup
 *.dump
 *.sql.gz
+
+# Agent runtime state (session continuation files)
+.omo/

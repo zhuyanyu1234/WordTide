@@ -9,6 +9,7 @@ import asyncio
 import csv
 import io
 import json
+import time
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -35,6 +36,7 @@ class ImportTask:
     filled: int = 0
     pending: int = 0
     error: str | None = None
+    _finished_at: float | None = field(default=None)  # 任务结束时间戳（monotonic），用于 TTL 清理
 
 
 _tasks: dict[str, ImportTask] = {}
@@ -73,6 +75,11 @@ def parse_txt(content: str) -> list[dict]:
             if sep in line:
                 parts = [p.strip() for p in line.split(sep)]
                 break
+
+        # 支持 " - "（带空格的短横线）分隔：word - 释义 / word - 例句 - 释义。
+        # 只匹配带空格的 " - "，避免把 well-known 这类连字符单词误拆。
+        if parts is None and " - " in line:
+            parts = [p.strip() for p in line.split(" - ")]
 
         if parts and len(parts) >= 2:
             word = parts[0]
@@ -216,10 +223,13 @@ async def run_import(
                 batch = unique[i : i + batch_size]
                 words_to_add = []
                 for j, entry in enumerate(batch):
+                    # 用户文件自带的释义/例句直接入库，ECDICT 回填时只补空字段
                     word = Word(
                         wordbook_id=wordbook_id,
                         position=max_pos + i + j + 1,
                         headword=entry["word"],
+                        definition_cn=entry.get("definition"),
+                        example_en=entry.get("sentence"),
                         filled=False,
                     )
                     session.add(word)
@@ -244,11 +254,13 @@ async def run_import(
                 task.filled = result["filled"]
                 task.pending = result["pending"]
                 task.status = "done"
+                task._finished_at = time.monotonic()
 
     except Exception as e:
         if task:
             task.status = "failed"
             task.error = str(e)
+            task._finished_at = time.monotonic()
         raise
 
 
@@ -260,10 +272,23 @@ MAX_WORDS_PER_IMPORT = 50_000
 
 def start_import(session_factory, wordbook_id: int, filename: str, raw: bytes) -> str:
     """解析文件并启动异步导入任务。返回 task_id。"""
+    # 清理已结束超过 10 分钟的任务，防止 _tasks 无限增长
+    now = time.monotonic()
+    for tid, t in list(_tasks.items()):
+        if t.status != "running" and now - (t._finished_at or 0) > 600:
+            del _tasks[tid]
+
     task_id = uuid.uuid4().hex[:12]
     _tasks[task_id] = ImportTask(task_id=task_id, wordbook_id=wordbook_id)
 
-    entries = parse_file(filename, raw)
+    try:
+        entries = parse_file(filename, raw)
+    except Exception as e:
+        # 解析失败（如 JSON 格式错误）→ 标记任务失败，不让异常冒泡成 500
+        _tasks[task_id].status = "failed"
+        _tasks[task_id].error = f"解析失败: {e}"
+        return task_id
+
     if not entries:
         _tasks[task_id].status = "failed"
         _tasks[task_id].error = "文件为空或格式不支持"
@@ -274,17 +299,5 @@ def start_import(session_factory, wordbook_id: int, filename: str, raw: bytes) -
         _tasks[task_id].error = f"单文件最多 {MAX_WORDS_PER_IMPORT} 词，当前 {len(entries)} 词"
         return task_id
 
-    asyncio.create_task(_import_with_entries(session_factory, task_id, wordbook_id, entries))
+    asyncio.create_task(run_import(session_factory, task_id, wordbook_id, entries))
     return task_id
-
-
-async def _import_with_entries(
-    session_factory, task_id: str, wordbook_id: int, entries: list[dict]
-) -> None:
-    """包装 run_import，设置 task_id。"""
-    task = _tasks[task_id]
-    try:
-        await run_import(session_factory, task_id, wordbook_id, entries)
-    except Exception as e:
-        task.status = "failed"
-        task.error = str(e)

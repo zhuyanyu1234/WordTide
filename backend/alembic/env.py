@@ -1,4 +1,10 @@
 from logging.config import fileConfig
+from pathlib import Path
+
+# 显式加载 backend/.env（alembic 从 backend 目录运行，但保持与其他脚本一致的做法）
+from dotenv import load_dotenv
+
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 from sqlalchemy import pool
 from sqlalchemy.engine import Connection

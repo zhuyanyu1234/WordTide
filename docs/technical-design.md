@@ -370,10 +370,11 @@ class LLMClient:
         # response_format=json_object（不支持则正则抽取首个 JSON 块降级）
 ```
 
-- 环境变量：`LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL`（`.env` 自填）。
+- 环境变量：`LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL`（`.env` 自填）；可选 `LLM_THINK=false` 关闭推理模型 thinking（仅 Ollama：改走原生 `/api/chat` 传 `think=false`，其 OpenAI 兼容端点会忽略该参数）。
 - **未配置 Key**：`/api/sentences/evaluate` 返回 `{available: false}`，前端造句入口整体隐藏，主流程零依赖。
 - 超时 15s、一次重试；结果连同 `model` 字段落库（初代 `EvaluateRequest.use_professional` 参数位预留 P2）。
-- 判句提示词要点：句子必须包含目标词；判 0/1/2 三档；点评中文 ≤80 字；输出 JSON。
+- 判句提示词要点：句子必须包含目标词；判 0/1/2 三档；点评中文 ≤80 字；输出 JSON；不完整句子（光杆单词/名词短语/缺谓语）必须判 0（附 few-shot 示例校准小模型）。
+- 谓语校验（`sentences_routes.py`）：提交先查 ECDICT 词性权重（动词占比 ≥15 判为动词，系动词/情态动词硬编码，变形词经 `exchange 0:原形` 回溯），无谓语动词直接判 0 不进 LLM——小参数模型对碎片句容易放水。前端 grade 0 时打回重造（不显示「下一个」），仅 grade 1/2 可继续。
 
 ### 7.5 导入格式解析规则（对齐词灵文档）
 

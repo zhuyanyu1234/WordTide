@@ -3,10 +3,13 @@
 一期单用户（user_id=1），内置词书（is_builtin=true）不可改名/删除。
 """
 
+from typing import NamedTuple
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.constants import USER_ID
 from app.database import get_session
 from app.models import PendingWord, Word, Wordbook
 from app.schemas import (
@@ -18,11 +21,16 @@ from app.schemas import (
 
 router = APIRouter(prefix="/api/wordbooks", tags=["wordbooks"])
 
-# 一期仅单用户，固定 user_id=1
-USER_ID = 1
+
+class WordbookStats(NamedTuple):
+    """词书列表统计：word_count / filled_count / pending_count。"""
+
+    word_count: int
+    filled_count: int
+    pending_count: int
 
 
-def _wordbook_stats() -> tuple:
+def _wordbook_stats() -> WordbookStats:
     """词书列表统计子查询：word_count / filled_count / pending_count。"""
     word_count = (
         select(func.count(Word.id))
@@ -43,7 +51,7 @@ def _wordbook_stats() -> tuple:
         .correlate(Wordbook)
         .scalar_subquery()
     )
-    return word_count, filled_count, pending_count
+    return WordbookStats(word_count, filled_count, pending_count)
 
 
 @router.get("", response_model=list[WordbookOut])

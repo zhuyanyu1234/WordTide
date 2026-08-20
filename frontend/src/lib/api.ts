@@ -18,6 +18,11 @@ export interface Wordbook {
   pending_count: number;
 }
 
+export interface Sense {
+  pos: string;
+  meanings: string[];
+}
+
 export interface Word {
   id: number;
   wordbook_id: number;
@@ -26,6 +31,10 @@ export interface Word {
   phonetic: string | null;
   definition_cn: string | null;
   definition_en: string | null;
+  senses: Sense[] | null;
+  example_en: string | null;
+  example_cn: string | null;
+  variants: Record<string, string> | null;
   filled: boolean;
 }
 
@@ -67,5 +76,198 @@ export const importApi = {
   progress: (task_id: string) =>
     api.get(`api/import/${task_id}`).json<ImportProgress>(),
 };
+
+// ===== 学习/复习 (Study) =====
+
+export interface FSRSInfo {
+  difficulty: number;
+  stability: number;
+  reps: number;
+  lapses: number;
+  retrievability: number;
+  state: number;
+}
+
+export interface FeedCard {
+  card_id: number;
+  word_id: number;
+  headword: string;
+  phonetic: string | null;
+  definition_cn: string | null;
+  senses: Sense[] | null;
+  example_en: string | null;
+  example_cn: string | null;
+  variants: Record<string, string> | null;
+  is_new: boolean;
+  early_review: boolean;
+  spell: boolean;
+  fsrs: FSRSInfo;
+}
+
+export interface QueueInfo {
+  due_remaining: number;
+  new_remaining: number;
+}
+
+export interface FeedResponse {
+  cards: FeedCard[];
+  queue_info: QueueInfo;
+}
+
+export interface ReviewResponse {
+  card_id: number;
+  next_due: string;
+  state: number;
+}
+
+export async function fetchFeed(
+  bookId: number,
+  excludeIds: number[],
+  size = 10
+): Promise<FeedResponse> {
+  const params = new URLSearchParams({
+    book_id: String(bookId),
+    size: String(size),
+  });
+  if (excludeIds.length) params.set("exclude_ids", excludeIds.join(","));
+  return api.get("api/feed", { searchParams: params }).json<FeedResponse>();
+}
+
+export async function postReview(
+  cardId: number,
+  rating: number,
+  mode = 0
+): Promise<ReviewResponse> {
+  return api
+    .post("api/review", { json: { card_id: cardId, rating, mode } })
+    .json<ReviewResponse>();
+}
+
+// ===== 设置 =====
+
+export interface Settings {
+  theme: string;
+  sentence_mode: boolean;
+  push_spell: boolean;
+  show_phonetic: boolean;
+  llm_available: boolean;
+}
+
+export const settingsApi = {
+  get: () => api.get("api/settings").json<Settings>(),
+  update: (data: Partial<Omit<Settings, "llm_available">>) =>
+    api.put("api/settings", { json: data }).json<Settings>(),
+};
+
+// ===== 造句 =====
+
+export interface SentenceEvaluation {
+  sentence_id: number;
+  grade: number | null;
+  comment: string | null;
+  translation: string | null;
+}
+
+export const sentencesApi = {
+  evaluate: (wordId: number, sentence: string) =>
+    api
+      .post("api/sentences/evaluate", { json: { word_id: wordId, sentence } })
+      .json<SentenceEvaluation>(),
+};
+
+// ===== 快速浏览 (F-BROWSE) =====
+
+export interface BrowseItem {
+  id: number;
+  wordbook_id: number;
+  position: number;
+  headword: string;
+  phonetic: string | null;
+  definition_cn: string | null;
+  senses: Sense[] | null;
+  example_en: string | null;
+  example_cn: string | null;
+  variants: Record<string, string> | null;
+}
+
+export interface BrowseResponse {
+  items: BrowseItem[];
+  next_cursor: number | null;
+  has_more: boolean;
+  total: number;
+}
+
+export const browseApi = {
+  fetch: (bookId: number, cursor = 0, limit = 10) =>
+    api
+      .get("api/browse", { searchParams: { book_id: bookId, cursor, limit } })
+      .json<BrowseResponse>(),
+};
+
+// ===== 拼写测试 (F-SPELL) =====
+
+export interface SpellSessionItem {
+  word_id: number;
+  card_id: number | null;
+  headword: string;
+  phonetic: string | null;
+  definition_cn: string | null;
+  senses: Sense[] | null;
+  example_en: string | null;
+  example_cn: string | null;
+  variants: Record<string, string> | null;
+}
+
+export interface SpellSessionResponse {
+  items: SpellSessionItem[];
+  total: number;
+}
+
+export interface SpellCheckResponse {
+  correct: boolean;
+  expected: string;
+  accepted: string[];
+}
+
+export const spellApi = {
+  session: (bookId: number, limit = 10) =>
+    api
+      .get("api/spell/session", { searchParams: { book_id: bookId, limit } })
+      .json<SpellSessionResponse>(),
+  check: (wordId: number, answer: string, writeback = false) =>
+    api
+      .post("api/spell/check", { json: { word_id: wordId, answer, writeback } })
+      .json<SpellCheckResponse>(),
+};
+
+// ===== 统计 =====
+
+export interface StudyStats {
+  total_reviews: number;
+  successful_reviews: number;
+  today_reviews: number;
+  sentence_count: number;
+  perfect_sentences: number;
+}
+
+export interface RecentLearned {
+  headword: string;
+  rating: number;
+  created_at: string;
+  has_sentence: boolean;
+}
+
+export const statsApi = {
+  get: () => api.get("api/stats").json<StudyStats>(),
+  recent: () =>
+    api.get("api/stats/recent").json<{ items: RecentLearned[] }>(),
+};
+
+export async function getCurrentWordbook(): Promise<{ id: number; name: string }> {
+  const books = await wordbooksApi.list();
+  const current = books.find((b) => b.is_current);
+  if (!current) throw new Error("No current wordbook");
+  return { id: current.id, name: current.name };
+}
 
 export default api;

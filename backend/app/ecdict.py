@@ -13,14 +13,23 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import Ecdict, PendingWord, Word
 
 
+async def find_ecdict(session: AsyncSession, word: str) -> Ecdict | None:
+    """按单词（忽略大小写）查 ECDICT。"""
+    result = await session.execute(
+        select(Ecdict).where(func.lower(Ecdict.word) == word.lower())
+    )
+    return result.scalar_one_or_none()
+
+
 async def backfill_word(session: AsyncSession, word: Word) -> bool:
     """查询 ECDICT 并回填一个单词。返回是否成功填充。"""
-    result = await session.execute(
-        select(Ecdict).where(func.lower(Ecdict.word) == word.headword.lower())
-    )
-    entry = result.scalar_one_or_none()
+    entry = await find_ecdict(session, word.headword)
     if entry is None:
-        # 未命中 → 写 pending_words（幂等：已存在则跳过）
+        # ECDICT 未命中，但用户导入时自带了释义 → 视为已补全，不进 pending
+        if word.definition_cn or word.example_en:
+            word.filled = True
+            return True
+        # 完全无数据 → 写 pending_words（幂等：已存在则跳过）
         existing = await session.execute(
             select(PendingWord).where(PendingWord.word_id == word.id)
         )
@@ -29,13 +38,14 @@ async def backfill_word(session: AsyncSession, word: Word) -> bool:
         word.filled = False
         return False
 
-    # 回填字段
-    word.phonetic = entry.phonetic
-    word.definition_en = entry.definition
-    word.definition_cn = entry.translation
+    # 回填字段：用户文件自带的数据优先，ECDICT 只补空字段
+    word.phonetic = word.phonetic or entry.phonetic
+    word.definition_en = word.definition_en or entry.definition
+    if not word.definition_cn:
+        word.definition_cn = entry.translation
 
     # senses: 按换行拆分 translation → [{pos, meanings[]}]
-    if entry.translation:
+    if not word.senses and entry.translation:
         senses = []
         for line in entry.translation.strip().split("\n"):
             line = line.strip()
@@ -50,13 +60,10 @@ async def backfill_word(session: AsyncSession, word: Word) -> bool:
                 meanings = [m.strip() for m in line.split(",") if m.strip()]
             if meanings:
                 senses.append({"pos": pos, "meanings": meanings})
-        word.senses = senses if senses else None
-    else:
-        word.senses = None
+        if senses:
+            word.senses = senses
 
-    # 例句：ECDICT 全量版例句有限，有则展示
-    word.example_en = None
-    word.example_cn = None
+    # 例句：ECDICT 全量版例句有限，保留用户导入的例句不覆盖
 
     # variants: 解析 exchange 字段 (d:xxx/i:xxx/3:xxx/p:xxx/...)
     if entry.exchange:

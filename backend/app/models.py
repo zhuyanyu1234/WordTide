@@ -23,7 +23,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
 class Base(DeclarativeBase):
@@ -59,22 +59,22 @@ class Word(Base):
     phonetic: Mapped[str | None] = mapped_column(Text)
     definition_cn: Mapped[str | None] = mapped_column(Text)
     definition_en: Mapped[str | None] = mapped_column(Text)
-    senses: Mapped[list | None] = mapped_column(JSON)
+    senses: Mapped[list[dict[str, str | list[str]]] | None] = mapped_column(JSON)
     example_en: Mapped[str | None] = mapped_column(Text)
     example_cn: Mapped[str | None] = mapped_column(Text)
-    variants: Mapped[dict | None] = mapped_column(JSON)
+    variants: Mapped[dict[str, str] | None] = mapped_column(JSON)
     filled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
 
 class Card(Base):
     __tablename__ = "cards"
     __table_args__ = (
-Index(
-        "idx_cards_due",
-        "user_id",
-        "due",
-        postgresql_where=text("suspended = FALSE"),
-    ),
+        Index(
+            "idx_cards_due",
+            "user_id",
+            "due",
+            postgresql_where=text("suspended = FALSE"),
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -82,6 +82,7 @@ Index(
     word_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("words.id", ondelete="CASCADE"), nullable=False, unique=True
     )
+    word: Mapped["Word"] = relationship("Word")
     state: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0)
     due: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
@@ -101,6 +102,7 @@ class ReviewLog(Base):
     __table_args__ = (Index("idx_logs_time", "review_datetime"),)
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, nullable=False, default=1)
     card_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("cards.id", ondelete="CASCADE"), nullable=False
     )

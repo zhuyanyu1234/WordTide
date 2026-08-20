@@ -18,6 +18,11 @@ import asyncpg
 # 确保 backend 目录在 sys.path 中，以便导入 app.config
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+# 显式加载 backend/.env（脚本可能从仓库根目录经 make ecdict 运行，裸 load_dotenv() 找不到）
+from dotenv import load_dotenv
+
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+
 from app.config import DB_URL
 
 
