@@ -8,7 +8,8 @@ LLM 判句结果与句子一起落库（含 model 留档）；LLM 不可用时�
 
 import re
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.constants import USER_ID
@@ -16,7 +17,12 @@ from app.database import get_session
 from app.ecdict import find_ecdict
 from app.llm import evaluate_sentence, llm_available
 from app.models import Sentence, Word
-from app.schemas import SentenceEvaluateRequest, SentenceEvaluation
+from app.schemas import (
+    SentenceEvaluateRequest,
+    SentenceEvaluation,
+    SentenceListResponse,
+    SentenceOut,
+)
 
 router = APIRouter(prefix="/api/sentences", tags=["sentences"])
 
@@ -131,3 +137,92 @@ async def evaluate(
         comment=row.comment,
         translation=row.translation,
     )
+
+
+@router.get("", response_model=SentenceListResponse)
+async def list_sentences(
+    wordbook_id: int | None = None,
+    grade: str | None = None,
+    search: str | None = None,
+    offset: int = Query(0, ge=0),
+    limit: int = Query(20, ge=1, le=1000),
+    session: AsyncSession = Depends(get_session),
+):
+    """列出当前用户的造句记录，最新在前。
+
+    过滤条件：
+    - wordbook_id：按词书过滤（联表 Word.wordbook_id）
+    - grade：按等级精确过滤，接受 "0"/"1"/"2" 或 "null"（未评级，
+      对应 SQL NULL）；不传则不过滤
+    - search：按单词 headword 子串搜索（ILIKE）
+    """
+    conds = [Sentence.user_id == USER_ID]
+    if wordbook_id is not None:
+        conds.append(Word.wordbook_id == wordbook_id)
+    if grade is not None:
+        if grade == "null":
+            conds.append(Sentence.grade.is_(None))
+        else:
+            try:
+                grade_num = int(grade)
+            except ValueError as exc:
+                raise HTTPException(
+                    status_code=422, detail="grade 必须是 0/1/2 或 null"
+                ) from exc
+            if grade_num not in (0, 1, 2):
+                raise HTTPException(
+                    status_code=422, detail="grade 必须是 0/1/2 或 null"
+                )
+            conds.append(Sentence.grade == grade_num)
+    if search:
+        conds.append(Word.headword.ilike(f"%{search}%"))
+
+    total = (
+        await session.scalar(
+            select(func.count(Sentence.id))
+            .join(Word, Sentence.word_id == Word.id)
+            .where(*conds)
+        )
+        or 0
+    )
+
+    stmt = (
+        select(Sentence, Word.headword, Word.phonetic)
+        .join(Word, Sentence.word_id == Word.id)
+        .where(*conds)
+        .order_by(Sentence.created_at.desc(), Sentence.id.desc())
+        .offset(offset)
+        .limit(limit)
+    )
+    rows = (await session.execute(stmt)).all()
+
+    items = [
+        SentenceOut(
+            id=s.id,
+            word_id=s.word_id,
+            headword=headword,
+            phonetic=phonetic,
+            sentence=s.sentence,
+            grade=s.grade,
+            comment=s.comment,
+            translation=s.translation,
+            model=s.model,
+            created_at=s.created_at,
+        )
+        for s, headword, phonetic in rows
+    ]
+    return SentenceListResponse(
+        items=items, total=total, has_more=offset + len(items) < total
+    )
+
+
+@router.delete("/{sentence_id}", status_code=204)
+async def delete_sentence(
+    sentence_id: int, session: AsyncSession = Depends(get_session)
+):
+    """删除当前用户的造句记录；不存在或非本人所有时返回 404。"""
+    row = await session.get(Sentence, sentence_id)
+    if row is None or row.user_id != USER_ID:
+        raise HTTPException(status_code=404, detail="造句不存在")
+    await session.delete(row)
+    await session.commit()

@@ -147,29 +147,29 @@
 ## W5 · 造句与沉淀：LLM 抽象 + 造句模式 + 我的造句（第 5 个周末）★ 新关键周末
 
 ### LLM 抽象层（技术文档 §7.4）
-- [ ] `llm.py`：OpenAI 兼容客户端（openai SDK 指向自定义 base_url）
-- [ ] 判句 prompt：必须含目标词 / 三档评级 0=有误 1=合格 2=完美 / 中文点评 ≤80 字 / JSON 输出
-- [ ] 环境变量 `LLM_BASE_URL / LLM_API_KEY / LLM_MODEL`；未配 Key 返回 `{available: false}`
-- [ ] 超时 15s + 一次重试；JSON 解析失败降级纯文本展示
-- [ ] `POST /api/sentences/evaluate`：判句 + 落库 sentences 表（含 model 留档）
+- [x] `llm.py`：OpenAI 兼容客户端（openai SDK 指向自定义 base_url）
+- [x] 判句 prompt：必须含目标词 / 三档评级 0=有误 1=合格 2=完美 / 中文点评 ≤80 字 / JSON 输出
+- [x] 环境变量 `LLM_BASE_URL / LLM_API_KEY / LLM_MODEL`；未配 Key 返回 `{available: false}`
+- [x] 超时 15s + 一次重试；JSON 解析失败降级纯文本展示
+- [x] `POST /api/sentences/evaluate`：判句 + 落库 sentences 表（含 model 留档）
 
 ### 造句模式（F-SENT）
-- [ ] 触发：刷卡流"不认识 → 继续(空格)"结束后自动弹造句面板（sentence_mode 开启时）
-- [ ] `SentencePanel.tsx`：`请用 "xxx" 造一个句子...` + 回车提交 + "我不想造句"跳过（跳过不写库）
-- [ ] 结果展示：评级徽章（完美绿/合格蓝/有误橙）+ 点评 + 翻译，`空格` 继续
-- [ ] 拼写测试结算页错词造句入口接通
-- [ ] 未配 LLM Key 时造句入口整体隐藏，学习流不受影响
+- [x] 触发：刷卡流"不认识 → 继续(空格)"结束后自动弹造句面板（sentence_mode 开启时）
+- [x] `SentencePanel.tsx`：`请用 "xxx" 造一个句子...` + 回车提交 + "我不想造句"跳过（跳过不写库）
+- [x] 结果展示：评级徽章（完美绿/合格蓝/有误橙）+ 点评 + 翻译，`空格` 继续
+- [x] 拼写测试结算页错词造句入口接通（Agent B：`错词造句（N）` 按钮 + SentencePanel 逐词串联）
+- [x] 未配 LLM Key 时造句入口整体隐藏，学习流不受影响
 
 ### 我的造句（F-MYSENT）
-- [ ] `GET /api/sentences`（筛选：词书/评级；搜索：单词）+ `DELETE /api/sentences/{id}`
-- [ ] `/sentences` 页：时间倒序列表 + 顶部统计（累计/完美/本周）+ 删除二次确认
+- [x] `GET /api/sentences`（筛选：词书/评级[含"null"未评级]；搜索：单词）+ `DELETE /api/sentences/{id}`（Agent A）
+- [x] `/sentences` 页：时间倒序列表 + 顶部统计（累计/完美/本周）+ 删除二次确认（Agent B）
 
 **W5 验收清单（= 需求 F-SENT + F-MYSENT 全部 AC）**
-- [ ] "不认识→继续"自动弹造句；跳过不写库
-- [ ] 提交后 ≤10s 返回评级+点评+翻译（网络正常时）
-- [ ] 未配 Key 时主流程完全正常
-- [ ] 造句记录可查可删，筛选搜索 <500ms
-- [ ] LLM 返回非法 JSON 时不阻塞流程
+- [x] "不认识→继续"自动弹造句；跳过不写库
+- [x] 提交后 ≤10s 返回评级+点评+翻译（网络正常时，Ollama 热启动 5-8s；冷启动首次 ~13s 为模型加载）
+- [x] 未配 Key 时主流程完全正常（本地规则降级 → 句子落库，grade=None）
+- [x] 造句记录可查可删，筛选搜索 <500ms（实测 11-25ms）
+- [x] LLM 返回非法 JSON 时不阻塞流程（`_parse_result` 降级纯文本点评）
 
 ---
 

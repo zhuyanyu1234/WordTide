@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { BookOpen, GraduationCap, Library, Loader2, PenLine, Waves } from "lucide-react";
+import { BookOpen, GraduationCap, Library, Loader2, MessageSquare, PenLine, Waves } from "lucide-react";
 import { fetchFeed, wordbooksApi, type QueueInfo, type Wordbook } from "@/lib/api";
 
 export default function Home() {
@@ -155,7 +155,7 @@ export default function Home() {
 
             {/* 学习入口：刷卡主流程已融入拼写强化与造句 */}
             {current && (
-              <section className="mt-8 grid gap-4 sm:grid-cols-3">
+              <section className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <Link
                   href={studyHref}
                   className="group flex flex-col gap-3 rounded-2xl border bg-card p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md"
@@ -195,6 +195,20 @@ export default function Home() {
                     <p className="font-semibold">拼写测试</p>
                     <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
                       看释义拼英文，已学词优先，可写回复习计划
+                    </p>
+                  </div>
+                </Link>
+                <Link
+                  href="/sentences"
+                  className="group flex flex-col gap-3 rounded-2xl border bg-card p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md"
+                >
+                  <div className="flex size-10 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                    <MessageSquare className="size-5" />
+                  </div>
+                  <div>
+                    <p className="font-semibold">我的造句</p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                      回顾为单词造过的句子与评分，巩固记忆
                     </p>
                   </div>
                 </Link>

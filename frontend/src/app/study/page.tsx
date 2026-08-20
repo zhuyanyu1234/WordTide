@@ -502,7 +502,7 @@ function LearnSession({ bookId }: { bookId: number }) {
   const [sentenceFor, setSentenceFor] = useState<FeedCard | null>(null);
   const spellInputRef = useRef<HTMLInputElement>(null);
 
-  const sentenceEnabled = settings?.sentence_mode ?? true;
+  const sentenceEnabled = (settings?.sentence_mode ?? true) && (settings?.llm_available ?? false);
   const showPhonetic = settings?.show_phonetic ?? true;
 
   const card = q.cards[q.currentIndex];

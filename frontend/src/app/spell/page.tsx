@@ -13,9 +13,11 @@ import {
   XCircle,
 } from "lucide-react";
 import { DefinitionBlock } from "@/components/DefinitionBlock";
+import { SentencePanel } from "@/components/SentencePanel";
 import {
   getCurrentWordbook,
   spellApi,
+  type FeedCard,
   type SpellSessionItem,
 } from "@/lib/api";
 
@@ -33,6 +35,25 @@ const primaryBtn =
   "flex-1 rounded-xl bg-primary py-3 text-base font-semibold text-primary-foreground transition-colors hover:bg-primary/90 active:translate-y-px disabled:opacity-40";
 const secondaryBtn =
   "flex-1 rounded-xl border py-3 text-base font-semibold transition-colors hover:bg-muted active:translate-y-px disabled:opacity-40";
+
+// 把拼写错词（SpellSessionItem）适配成 SentencePanel 需要的 FeedCard
+function toFeedCard(item: SpellSessionItem): FeedCard {
+  return {
+    card_id: item.card_id ?? 0,
+    word_id: item.word_id,
+    headword: item.headword,
+    phonetic: item.phonetic,
+    definition_cn: item.definition_cn,
+    senses: item.senses,
+    example_en: item.example_en,
+    example_cn: item.example_cn,
+    variants: item.variants,
+    is_new: false,
+    early_review: false,
+    spell: true,
+    fsrs: { difficulty: 0, stability: 0, reps: 0, lapses: 0, retrievability: 0, state: 0 },
+  };
+}
 
 function LoadingScreen() {
   return (
@@ -70,6 +91,10 @@ function SpellInner() {
   const [error, setError] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  // 错词造句：逐词打开 SentencePanel
+  const [sentenceMode, setSentenceMode] = useState(false);
+  const [sentenceIdx, setSentenceIdx] = useState(0);
+
   const startTest = useCallback(async () => {
     if (bookId == null) return;
     setLoading(true);
@@ -99,6 +124,16 @@ function SpellInner() {
     setResults([]);
     setPhase("answer");
   }, [wrongItems]);
+
+  // 错词造句：完成当前词后进入下一个错词，全部完成则退出造句
+  const handleSentenceDone = useCallback(() => {
+    if (sentenceIdx + 1 < wrongItems.length) {
+      setSentenceIdx((i) => i + 1);
+    } else {
+      setSentenceMode(false);
+      setSentenceIdx(0);
+    }
+  }, [sentenceIdx, wrongItems.length]);
 
   const submit = useCallback(async () => {
     const item = items[queueIndex];
@@ -428,6 +463,42 @@ function SpellInner() {
   const accuracy =
     results.length > 0 ? Math.round((correctCount / results.length) * 100) : 0;
 
+  // 错词造句：逐词打开 SentencePanel
+  if (sentenceMode && wrongItems[sentenceIdx]) {
+    const card = toFeedCard(wrongItems[sentenceIdx]);
+    return (
+      <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 pb-10">
+        <div className="flex items-center justify-between py-3">
+          <p className="text-xs text-muted-foreground">
+            错词造句 · 第 <span className="font-semibold text-foreground">{sentenceIdx + 1}</span> /{" "}
+            {wrongItems.length}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setSentenceMode(false);
+              setSentenceIdx(0);
+            }}
+            className="text-xs text-muted-foreground transition-colors hover:text-foreground"
+          >
+            退出造句
+          </button>
+        </div>
+
+        <main className="flex flex-1 flex-col items-center justify-center">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.28, ease: "easeOut" }}
+            className="w-full rounded-2xl border bg-card p-8 shadow-sm"
+          >
+            <SentencePanel card={card} onDone={handleSentenceDone} />
+          </motion.div>
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 pb-10">
       <div className="flex items-center justify-between py-3">
@@ -483,6 +554,18 @@ function SpellInner() {
               <button type="button" onClick={retestWrong} className={primaryBtn}>
                 <RotateCcw className="mr-1 inline size-4" />
                 错词重练（{wrongItems.length}）
+              </button>
+            )}
+            {wrongItems.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSentenceIdx(0);
+                  setSentenceMode(true);
+                }}
+                className={secondaryBtn}
+              >
+                错词造句（{wrongItems.length}）
               </button>
             )}
             <button type="button" onClick={() => setPhase("configure")} className={secondaryBtn}>

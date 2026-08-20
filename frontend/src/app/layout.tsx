@@ -51,6 +51,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               >
                 拼写测试
               </Link>
+              <Link
+                href="/sentences"
+                className="text-sm text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+              >
+                我的造句
+              </Link>
             </div>
           </nav>
           {children}

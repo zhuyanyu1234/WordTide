@@ -241,3 +241,26 @@ class SentenceEvaluation(BaseModel):
     grade: int | None = None
     comment: str | None = None
     translation: str | None = None
+
+
+class SentenceOut(BaseModel):
+    """单条造句记录（GET /api/sentences 返回），headword/phonetic 从 Word 联表取。"""
+
+    id: int
+    word_id: int
+    headword: str
+    phonetic: str | None = None
+    sentence: str
+    grade: int | None = None
+    comment: str | None = None
+    translation: str | None = None
+    model: str | None = None
+    created_at: datetime
+
+
+class SentenceListResponse(BaseModel):
+    """造句列表响应：offset/limit 分页，has_more 表示是否还有下一页。"""
+
+    items: list[SentenceOut]
+    total: int
+    has_more: bool

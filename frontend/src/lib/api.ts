@@ -168,11 +168,42 @@ export interface SentenceEvaluation {
   translation: string | null;
 }
 
+export interface SentenceItem {
+  id: number;
+  word_id: number;
+  headword: string;
+  phonetic: string | null;
+  sentence: string;
+  grade: number | null;
+  comment: string | null;
+  translation: string | null;
+  model: string | null;
+  created_at: string;
+}
+
+export interface SentenceListResponse {
+  items: SentenceItem[];
+  total: number;
+  has_more: boolean;
+}
+
+export type SentenceListParams = {
+  wordbook_id?: number;
+  /** 2=完美 1=合格 0=有误 "null"=未评级；不传则不过滤 */
+  grade?: number | "null";
+  search?: string;
+  offset?: number;
+  limit?: number;
+};
+
 export const sentencesApi = {
   evaluate: (wordId: number, sentence: string) =>
     api
       .post("api/sentences/evaluate", { json: { word_id: wordId, sentence } })
       .json<SentenceEvaluation>(),
+  list: (params: SentenceListParams = {}) =>
+    api.get("api/sentences", { searchParams: params }).json<SentenceListResponse>(),
+  remove: (id: number) => api.delete(`api/sentences/${id}`),
 };
 
 // ===== 快速浏览 (F-BROWSE) =====
