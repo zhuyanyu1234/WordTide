@@ -6,15 +6,34 @@ const api = ky.create({
   credentials: "include",
 });
 
-/** 从 ky HTTPError 提取后端 detail 消息，取不到给通用文案。 */
+/** 从 ky HTTPError 提取后端 detail 消息，取不到给通用文案。
+ *  支持 FastAPI 的三种错误体：字符串 detail、校验错误数组 detail、非 JSON 响应。
+ *  非 HTTPError（网络/CORS 失败）给出网络提示，避免无意义的"请求失败"。 */
 export async function apiErrorMessage(e: unknown, fallback = "请求失败，请稍后重试"): Promise<string> {
   if (e instanceof HTTPError) {
-    try {
-      const body = await e.response.clone().json();
-      if (typeof body?.detail === "string") return body.detail;
-    } catch {
-      // 响应不是 JSON，走通用文案
+    // ky 在构造 HTTPError 时已消费并预解析响应体到 e.data；
+    // e.response.json() 此时会失败，必须读 e.data（见 ky 文档）。
+    const data = e.data as { detail?: unknown } | string | undefined;
+    const detail = typeof data === "object" && data !== null ? data.detail : undefined;
+    if (typeof detail === "string") return detail;
+    if (Array.isArray(detail)) {
+      // FastAPI 422 校验错误：[{loc:[...], msg, type}, ...]
+      const msgs = detail
+        .map((d: { msg?: string; loc?: (string | number)[] }) => {
+          const field = d?.loc?.filter((x) => x !== "body").join(".") ?? "";
+          return field ? `${field}: ${d?.msg ?? ""}` : (d?.msg ?? "");
+        })
+        .filter(Boolean);
+      if (msgs.length) return msgs.join("；");
     }
+    // 非 JSON 响应：data 可能是纯文本
+    if (typeof data === "string" && data) return data;
+    const res = e.response;
+    if (res?.statusText) return `${res.status} ${res.statusText}`;
+    return fallback;
+  }
+  if (e instanceof Error && /fetch|network|failed to/i.test(e.message)) {
+    return "网络错误：无法连接后端服务，请确认 API 已启动（localhost:8000）";
   }
   return fallback;
 }

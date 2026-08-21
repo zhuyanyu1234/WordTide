@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { importApi, type ImportProgress } from "@/lib/api";
+import { apiErrorMessage, importApi, type ImportProgress } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import {
   CheckCircle2,
@@ -75,9 +75,9 @@ export function ImportPanel({ wordbookId, onImportDone }: ImportPanelProps) {
     try {
       const { task_id } = await importApi.upload(file, wordbookId);
       setTaskId(task_id);
-    } catch {
+    } catch (e) {
       setUploading(false);
-      setError("上传失败，请检查后端服务是否可用");
+      setError(await apiErrorMessage(e));
     }
   }, [file, uploading, wordbookId]);
 

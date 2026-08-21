@@ -1,7 +1,7 @@
 """混排出队算法 — 技术设计文档 §6。
 
 三层无缝降级：
-  ① 到期卡（due <= now）按 due 升序，永远最高优先
+   ① 到期复习卡（reps>0 且 due<=now）按 due 升序，永远最高优先；新词(reps=0)一律走②
   ② 新词（state=0 且 due<=now）按 position 序，补不足
   ③ 懒建卡（无卡词）建卡 due=now+冷却，补不足
   ④ 全刷完（新词也空）→ 按记忆率最低（retrievability 升序）返回未来卡
@@ -37,7 +37,7 @@ async def next_cards(
     exclude_ids = exclude_ids or set()
     now = datetime.now(timezone.utc)
 
-    # ① 到期卡：due <= now，按 due 升序
+    # ① 到期复习卡：reps>0 且 due<=now，按 due 升序（新词 reps=0 走②，避免冷却新词逆序挤掉复习卡）
     q = (
         select(Card)
         .join(Word, Card.word_id == Word.id)
@@ -45,6 +45,7 @@ async def next_cards(
             Word.wordbook_id == wordbook_id,
             Card.user_id == user_id,
             Card.suspended.is_(False),
+            Card.reps > 0,
             Card.due <= now,
         )
         .options(selectinload(Card.word))  # eager load Word
