@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
@@ -44,7 +44,10 @@ const secondaryBtn =
 
 function LoadingScreen() {
   return (
-    <div className="flex min-h-[60vh] flex-1 items-center justify-center gap-2 text-sm text-muted-foreground">
+    <div
+      suppressHydrationWarning
+      className="flex min-h-[60vh] flex-1 items-center justify-center gap-2 text-sm text-muted-foreground"
+    >
       <Loader2 className="size-4 animate-spin" />
       加载中…
     </div>
@@ -157,6 +160,7 @@ function BrowseInner() {
   }, [bookId, current, index]);
 
   const goPrev = useCallback(() => {
+    if (!current || bookId == null) return;
     if (index > 0) {
       setIndex((i) => i - 1);
       return;
@@ -164,8 +168,36 @@ function BrowseInner() {
     if (pageIdx > 0) {
       setPageIdx((p) => p - 1);
       setIndex(pages[pageIdx - 1].items.length - 1);
+      return;
     }
-  }, [index, pageIdx, pages]);
+    // 恢复位置后的首屏左边界：向前拉取一页（position 连续，取 firstPos 前最多 10 词）
+    const firstPos = current.items[0]?.position ?? 0;
+    if (firstPos <= 1) return;
+    const backCursor = Math.max(0, firstPos - 1 - BROWSE_PAGE_SIZE);
+    setLoading(true);
+    void browseApi
+      .fetch(bookId, backCursor, BROWSE_PAGE_SIZE + 1)
+      .then((res) => {
+        const prevItems = res.items
+          .filter((w) => w.position < firstPos)
+          .slice(-BROWSE_PAGE_SIZE);
+        if (prevItems.length) {
+          setPages((prev) => [
+            {
+              items: prevItems,
+              nextCursor: prevItems[prevItems.length - 1].position,
+              hasMore: true,
+            },
+            ...prev,
+          ]);
+          setPageIdx(0);
+          setIndex(prevItems.length - 1);
+        }
+        setError(false);
+      })
+      .catch(() => setError(true))
+      .finally(() => setLoading(false));
+  }, [bookId, current, index, pageIdx, pages]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -180,11 +212,8 @@ function BrowseInner() {
     return () => window.removeEventListener("keydown", onKey);
   }, [goNext, goPrev]);
 
-  const globalIndex = useMemo(() => {
-    let acc = 0;
-    for (let i = 0; i < pageIdx; i++) acc += pages[i].items.length;
-    return acc + index + 1;
-  }, [pages, pageIdx, index]);
+  // position 即词书内全局序号（1..N），恢复位置后页内累加会错位，直接用 position
+  const globalIndex = word?.position ?? 0;
 
   if (bookId == null) {
     if (bookQuery.isLoading) return <LoadingScreen />;

@@ -57,7 +57,10 @@ function toFeedCard(item: SpellSessionItem): FeedCard {
 
 function LoadingScreen() {
   return (
-    <div className="flex min-h-[60vh] flex-1 items-center justify-center gap-2 text-sm text-muted-foreground">
+    <div
+      suppressHydrationWarning
+      className="flex min-h-[60vh] flex-1 items-center justify-center gap-2 text-sm text-muted-foreground"
+    >
       <Loader2 className="size-4 animate-spin" />
       加载中…
     </div>

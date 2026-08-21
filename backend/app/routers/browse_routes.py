@@ -1,30 +1,34 @@
 """GET /api/browse 路由 — 快速浏览（游标分页，纯读）。
 
 只做 SELECT，绝不写 review_logs / cards，不改变任何状态。
+多用户：words 全共享，但只能浏览可见词书（内置书 + 自己的书）。
 """
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_session
-from app.models import Word, Wordbook
+from app.models import Word
 from app.schemas import BrowseItem, BrowseResponse
+from app.security import Requester, get_requester
+from app.user_context import get_visible_book
 
 router = APIRouter(prefix="/api", tags=["browse"])
 
 
 @router.get("/browse", response_model=BrowseResponse)
 async def browse_words(
+    requester: Annotated[Requester, Depends(get_requester)],
     book_id: int = Query(...),
     cursor: int = Query(0, ge=0),
     limit: int = Query(10, ge=1, le=50),
     session: AsyncSession = Depends(get_session),
 ):
     """按 Word.position > cursor 升序取 limit 条，多取一条判断 has_more。"""
-    wb = await session.get(Wordbook, book_id)
-    if wb is None:
-        raise HTTPException(status_code=404, detail="词书不存在")
+    await get_visible_book(session, book_id, requester.user_id)
 
     total = (
         await session.scalar(

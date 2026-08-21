@@ -1,5 +1,8 @@
 """WordTide 后端入口：FastAPI 应用实例 + CORS + 健康检查。"""
 
+import logging
+from contextlib import asynccontextmanager
+
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -7,7 +10,9 @@ load_dotenv()
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.guest_reset import start_guest_reset_task
 from app.routers import (
+    auth_routes,
     browse_routes,
     feed_routes,
     import_routes,
@@ -18,7 +23,16 @@ from app.routers import (
     wordbooks,
 )
 
-app = FastAPI(title="WordTide API", version="0.1.0")
+logging.basicConfig(level=logging.INFO)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    start_guest_reset_task()
+    yield
+
+
+app = FastAPI(title="WordTide API", version="0.1.0", lifespan=lifespan)
 
 # 一期仅本地前端（Next.js @ localhost:3000）跨域调用
 app.add_middleware(
@@ -36,6 +50,7 @@ async def healthz() -> dict[str, str]:
     return {"status": "ok"}
 
 
+app.include_router(auth_routes.router)
 app.include_router(wordbooks.router)
 app.include_router(import_routes.router)
 app.include_router(feed_routes.router)

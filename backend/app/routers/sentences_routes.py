@@ -4,15 +4,20 @@ LLM 判句结果与句子一起落库（含 model 留档）；LLM 不可用时�
 本地规则评估（句子包含目标词/变体 → 合格），保证造句环节始终可用。
 提交前先做谓语校验：句子里没有谓语动词（光杆单词/名词短语）直接判 0，
 不进 LLM——小参数模型对碎片句容易放水。
+
+多用户：造句记录按 user_id 隔离；游客（user_id=1）AI 造句全局每日
+配额 GUEST_SENTENCE_DAILY_LIMIT 次，用完当天不能再造句。
 """
 
 import re
+from datetime import datetime, time
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.constants import USER_ID
+from app.constants import GUEST_SENTENCE_DAILY_LIMIT
 from app.database import get_session
 from app.ecdict import find_ecdict
 from app.llm import evaluate_sentence, llm_available
@@ -23,6 +28,7 @@ from app.schemas import (
     SentenceListResponse,
     SentenceOut,
 )
+from app.security import Requester, get_requester
 
 router = APIRouter(prefix="/api/sentences", tags=["sentences"])
 
@@ -95,9 +101,29 @@ def _local_evaluate(headword: str, sentence: str) -> dict:
     }
 
 
+async def _guest_llm_used_today(session: AsyncSession) -> int:
+    """游客今日已消耗的 AI 造句次数（model 非空 = 真实走了 LLM）。"""
+    now_local = datetime.now().astimezone()
+    today_start = datetime.combine(
+        now_local.date(), time.min, tzinfo=now_local.tzinfo
+    )
+    return (
+        await session.scalar(
+            select(func.count(Sentence.id)).where(
+                Sentence.user_id == 1,
+                Sentence.model.is_not(None),
+                Sentence.created_at >= today_start,
+            )
+        )
+        or 0
+    )
+
+
 @router.post("/evaluate", response_model=SentenceEvaluation)
 async def evaluate(
-    body: SentenceEvaluateRequest, session: AsyncSession = Depends(get_session)
+    body: SentenceEvaluateRequest,
+    requester: Annotated[Requester, Depends(get_requester)],
+    session: AsyncSession = Depends(get_session),
 ):
     word = await session.get(Word, body.word_id)
     if word is None:
@@ -113,6 +139,15 @@ async def evaluate(
         }
     else:
         if llm_available():
+            # 游客全局每日配额：只限真实 LLM 调用（本地降级不花钱不限次）
+            if requester.is_guest:
+                used = await _guest_llm_used_today(session)
+                if used >= GUEST_SENTENCE_DAILY_LIMIT:
+                    raise HTTPException(
+                        status_code=429,
+                        detail=f"游客今日 AI 造句次数已用完（{GUEST_SENTENCE_DAILY_LIMIT} 次/天），"
+                        "注册登录后不受限制。",
+                    )
             result = await evaluate_sentence(word.headword, body.sentence)
             if result is None:  # LLM 配置了但调用失败 → 降级本地评估
                 result = _local_evaluate(word.headword, body.sentence)
@@ -120,7 +155,7 @@ async def evaluate(
             result = _local_evaluate(word.headword, body.sentence)
 
     row = Sentence(
-        user_id=USER_ID,
+        user_id=requester.user_id,
         word_id=word.id,
         sentence=body.sentence,
         grade=result.get("grade"),
@@ -141,6 +176,7 @@ async def evaluate(
 
 @router.get("", response_model=SentenceListResponse)
 async def list_sentences(
+    requester: Annotated[Requester, Depends(get_requester)],
     wordbook_id: int | None = None,
     grade: str | None = None,
     search: str | None = None,
@@ -156,7 +192,7 @@ async def list_sentences(
       对应 SQL NULL）；不传则不过滤
     - search：按单词 headword 子串搜索（ILIKE）
     """
-    conds = [Sentence.user_id == USER_ID]
+    conds = [Sentence.user_id == requester.user_id]
     if wordbook_id is not None:
         conds.append(Word.wordbook_id == wordbook_id)
     if grade is not None:
@@ -218,11 +254,13 @@ async def list_sentences(
 
 @router.delete("/{sentence_id}", status_code=204)
 async def delete_sentence(
-    sentence_id: int, session: AsyncSession = Depends(get_session)
+    sentence_id: int,
+    requester: Annotated[Requester, Depends(get_requester)],
+    session: AsyncSession = Depends(get_session),
 ):
     """删除当前用户的造句记录；不存在或非本人所有时返回 404。"""
     row = await session.get(Sentence, sentence_id)
-    if row is None or row.user_id != USER_ID:
+    if row is None or row.user_id != requester.user_id:
         raise HTTPException(status_code=404, detail="造句不存在")
     await session.delete(row)
     await session.commit()

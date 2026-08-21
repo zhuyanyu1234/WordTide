@@ -30,6 +30,34 @@ class Base(DeclarativeBase):
     pass
 
 
+class User(Base):
+    """注册用户（P2 账号体系）。user_id=1 保留给游客（不入本表）。"""
+
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    email: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    password_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    nickname: Mapped[str | None] = mapped_column(Text)
+    is_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    verify_token: Mapped[str | None] = mapped_column(Text)
+    verify_token_expires: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reset_token: Mapped[str | None] = mapped_column(Text)
+    reset_token_expires: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class AppState(Base):
+    """系统级 KV（游客重置日期等），与用户无关。"""
+
+    __tablename__ = "app_state"
+
+    key: Mapped[str] = mapped_column(Text, primary_key=True)
+    value: Mapped[str] = mapped_column(Text, nullable=False)
+
+
 class Wordbook(Base):
     __tablename__ = "wordbooks"
 
@@ -37,7 +65,7 @@ class Wordbook(Base):
     user_id: Mapped[int] = mapped_column(BigInteger, nullable=False, default=1)
     name: Mapped[str] = mapped_column(Text, nullable=False)
     is_builtin: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    is_current: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # is_current 已迁至 settings.current_book_id（共享词书下按用户隔离）
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -69,6 +97,7 @@ class Word(Base):
 class Card(Base):
     __tablename__ = "cards"
     __table_args__ = (
+        UniqueConstraint("user_id", "word_id"),
         Index(
             "idx_cards_due",
             "user_id",
@@ -80,7 +109,7 @@ class Card(Base):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     user_id: Mapped[int] = mapped_column(BigInteger, nullable=False, default=1)
     word_id: Mapped[int] = mapped_column(
-        BigInteger, ForeignKey("words.id", ondelete="CASCADE"), nullable=False, unique=True
+        BigInteger, ForeignKey("words.id", ondelete="CASCADE"), nullable=False
     )
     word: Mapped["Word"] = relationship("Word")
     state: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0)
@@ -153,6 +182,7 @@ class Setting(Base):
     sentence_mode: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     push_spell: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     show_phonetic: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    current_book_id: Mapped[int | None] = mapped_column(BigInteger)
 
 
 class Ecdict(Base):

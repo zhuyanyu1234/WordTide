@@ -1,8 +1,8 @@
 # 词汐 WordTide · Makefile
-# 用法: make db / ecdict / api / web / migrate / seed / dev
+# 用法: make db / migrate / ecdict / seed / api / web / dev / backup
 SHELL := /bin/bash
 
-.PHONY: db api web migrate seed dev ecdict
+.PHONY: db api web migrate seed dev ecdict backup
 
 ## 起 PostgreSQL 16 (docker compose)
 db:
@@ -28,6 +28,10 @@ migrate:
 ## 灌入内置高频词书（3000 词，W2 实现）
 seed:
 	cd backend && uv run python -m scripts.seed_freq_book
+
+## 备份数据库（pg_dump 导出 gzip SQL 到 backups/，保留最近 20 份）
+backup:
+	bash scripts/backup.sh
 
 ## 并行起前后端（开发）
 dev:

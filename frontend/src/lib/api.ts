@@ -1,9 +1,48 @@
-import ky from "ky";
+import ky, { HTTPError } from "ky";
 
 const api = ky.create({
   prefix: "http://localhost:8000",
   timeout: 30_000,
+  credentials: "include",
 });
+
+/** 从 ky HTTPError 提取后端 detail 消息，取不到给通用文案。 */
+export async function apiErrorMessage(e: unknown, fallback = "请求失败，请稍后重试"): Promise<string> {
+  if (e instanceof HTTPError) {
+    try {
+      const body = await e.response.clone().json();
+      if (typeof body?.detail === "string") return body.detail;
+    } catch {
+      // 响应不是 JSON，走通用文案
+    }
+  }
+  return fallback;
+}
+
+// ===== 账号 =====
+
+export interface AuthMe {
+  is_guest: boolean;
+  email: string | null;
+  nickname: string | null;
+}
+
+export const authApi = {
+  me: () => api.get("api/auth/me").json<AuthMe>(),
+  register: (email: string, password: string) =>
+    api.post("api/auth/register", { json: { email, password } }).json<{ message: string }>(),
+  verify: (token: string) =>
+    api.post("api/auth/verify", { json: { token } }).json<{ message: string }>(),
+  login: (email: string, password: string) =>
+    api.post("api/auth/login", { json: { email, password } }).json<{ message: string }>(),
+  logout: () => api.post("api/auth/logout").json<{ message: string }>(),
+  changePassword: (old_password: string, new_password: string) =>
+    api.post("api/auth/password", { json: { old_password, new_password } }).json<{ message: string }>(),
+  forgot: (email: string) =>
+    api.post("api/auth/forgot", { json: { email } }).json<{ message: string }>(),
+  reset: (token: string, new_password: string) =>
+    api.post("api/auth/reset", { json: { token, new_password } }).json<{ message: string }>(),
+};
 
 // 类型定义
 export interface Wordbook {
@@ -288,10 +327,22 @@ export interface RecentLearned {
   has_sentence: boolean;
 }
 
+export interface TodayStats {
+  book_id: number | null;
+  book_name: string | null;
+  today_new: number;
+  today_reviews: number;
+  due_now: number;
+  streak_days: number;
+  total_words: number;
+  learned_words: number;
+}
+
 export const statsApi = {
   get: () => api.get("api/stats").json<StudyStats>(),
   recent: () =>
     api.get("api/stats/recent").json<{ items: RecentLearned[] }>(),
+  today: () => api.get("api/stats/today").json<TodayStats>(),
 };
 
 export async function getCurrentWordbook(): Promise<{ id: number; name: string }> {

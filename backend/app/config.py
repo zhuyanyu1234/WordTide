@@ -1,6 +1,10 @@
 """应用配置：从环境变量读取，未设置时使用默认值（见技术设计文档 §3）。"""
 
+import logging
 import os
+import secrets
+
+_log = logging.getLogger("wordtide.config")
 
 # 数据库连接串（SQLAlchemy async + asyncpg）
 # 必须设置 DB_URL 环境变量，不再提供硬编码默认值
@@ -17,3 +21,27 @@ LLM_THINK_OFF: bool = os.getenv("LLM_THINK", "").strip().lower() in ("0", "false
 
 # 翻译兜底 API，可选；无 Key 时自动跳过（见技术设计文档 §2）
 TRANSLATE_API_KEY: str | None = os.getenv("TRANSLATE_API_KEY")
+
+# ── 账号体系（P2）─────────────────────────────────────
+
+# JWT 签名密钥：必须设置，否则用随机临时密钥（重启后登录态全失效）
+_jwt_secret = os.getenv("JWT_SECRET", "").strip()
+if not _jwt_secret:
+    _jwt_secret = secrets.token_hex(32)
+    _log.warning("JWT_SECRET 未设置，已生成临时密钥——重启后所有登录态将失效")
+JWT_SECRET: str = _jwt_secret
+JWT_EXPIRE_DAYS: int = int(os.getenv("JWT_EXPIRE_DAYS", "30"))
+
+# SMTP 发信（QQ 邮箱授权码等）；三项不全时注册/找回密码自动关闭
+SMTP_HOST: str | None = os.getenv("SMTP_HOST")
+SMTP_PORT: int = int(os.getenv("SMTP_PORT", "465"))
+SMTP_USER: str | None = os.getenv("SMTP_USER")
+SMTP_PASS: str | None = os.getenv("SMTP_PASS")
+SMTP_FROM: str | None = os.getenv("SMTP_FROM") or os.getenv("SMTP_USER")
+
+# 邮件里链接到的前端地址（验证/重置链接拼这个前缀）
+FRONTEND_BASE_URL: str = os.getenv("FRONTEND_BASE_URL", "http://localhost:3000")
+
+
+def smtp_available() -> bool:
+    return bool(SMTP_HOST and SMTP_USER and SMTP_PASS)

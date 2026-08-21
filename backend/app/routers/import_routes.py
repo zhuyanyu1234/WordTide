@@ -1,13 +1,19 @@
 """导入路由 — 对应技术设计文档 §7.5。
 
 上传词表文件触发后台导入任务，返回 task_id；前端轮询进度。
+多用户：导入需登录（游客数据每日重置，导入无意义）；词书必须归属本人。
 """
 
-from fastapi import APIRouter, Form, HTTPException, UploadFile
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import import_service
-from app.database import async_session
+from app.database import async_session, get_session
 from app.schemas import ImportProgress
+from app.security import Requester, require_user
+from app.user_context import get_visible_book
 
 router = APIRouter(prefix="/api/import", tags=["import"])
 
@@ -17,10 +23,13 @@ MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
 
 @router.post("", response_model=dict[str, str])
 async def import_file(
+    requester: Annotated[Requester, Depends(require_user)],
     file: UploadFile,
     wordbook_id: int = Form(...),
+    session: AsyncSession = Depends(get_session),
 ) -> dict[str, str]:
-    """上传文件并启动异步导入，返回 {"task_id": "xxx"}。"""
+    """上传文件并启动异步导入，返回 {"task_id": "xxx"}。游客 → 401。"""
+    await get_visible_book(session, wordbook_id, requester.user_id)
     raw = await file.read()
     if len(raw) > MAX_UPLOAD_BYTES:
         raise HTTPException(

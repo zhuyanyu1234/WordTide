@@ -1,18 +1,26 @@
 """GET /api/feed + POST /api/review 路由。"""
+
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.constants import USER_ID
 from app.database import get_session
-from app.models import Card, ReviewLog, Setting, Word
 from app.feed import next_cards
 from app.fsrs_service import review_card, get_retrievability
+from app.models import Card, ReviewLog, Word
 from app.schemas import (
-    FeedResponse, FeedCardOut, FSRSInfo, QueueInfo,
-    ReviewRequest, ReviewResponse,
+    FeedResponse,
+    FeedCardOut,
+    FSRSInfo,
+    QueueInfo,
+    ReviewRequest,
+    ReviewResponse,
 )
+from app.security import Requester, get_requester
+from app.user_context import get_or_create_settings, get_visible_book
 
 router = APIRouter(prefix="/api", tags=["feed"])
 
@@ -35,17 +43,22 @@ async def _last_rating_by_card(
 
 @router.get("/feed", response_model=FeedResponse)
 async def get_feed(
+    requester: Annotated[Requester, Depends(get_requester)],
     book_id: int = Query(..., alias="book_id"),
     exclude_ids: str = Query("", description="逗号分隔的 card_id 列表"),
     size: int = Query(10, ge=1, le=50),
     session: AsyncSession = Depends(get_session),
 ):
+    await get_visible_book(session, book_id, requester.user_id)
+    uid = requester.user_id
     exclude = {int(x) for x in exclude_ids.split(",") if x.strip().isdigit()} if exclude_ids else set()
-    cards, early_ids = await next_cards(session, book_id, limit=size, exclude_ids=exclude)
+    cards, early_ids = await next_cards(
+        session, book_id, limit=size, exclude_ids=exclude, user_id=uid
+    )
 
     # 推送拼写：开启且该卡上次评 Again（困难词回流）→ 以拼写题形式出
-    settings = await session.get(Setting, USER_ID)
-    push_spell = settings.push_spell if settings else False
+    settings = await get_or_create_settings(session, uid)
+    push_spell = settings.push_spell
     last_ratings = (
         await _last_rating_by_card(session, [c.id for c in cards if c.reps > 0])
         if push_spell
@@ -57,17 +70,22 @@ async def get_feed(
     due_count = await session.scalar(
         select(func.count()).select_from(Card)
         .join(Word, Card.word_id == Word.id)
-        .where(Word.wordbook_id == book_id, Card.suspended.is_(False), Card.due <= now)
+        .where(
+            Word.wordbook_id == book_id,
+            Card.user_id == uid,
+            Card.suspended.is_(False),
+            Card.due <= now,
+        )
     )
     new_count = await session.scalar(
         select(func.count()).select_from(Card)
         .join(Word, Card.word_id == Word.id)
-        .where(Word.wordbook_id == book_id, Card.state == 0)
+        .where(Word.wordbook_id == book_id, Card.user_id == uid, Card.state == 0)
     )
-    # 懒建卡：尚无卡片的词也属于“新词”库存
+    # 懒建卡：尚无卡片的词也属于"新词"库存（按用户匹配）
     no_card_count = await session.scalar(
         select(func.count()).select_from(Word)
-        .outerjoin(Card, Card.word_id == Word.id)
+        .outerjoin(Card, (Card.word_id == Word.id) & (Card.user_id == uid))
         .where(Word.wordbook_id == book_id, Card.id.is_(None))
     )
 
@@ -110,11 +128,14 @@ async def get_feed(
 @router.post("/review", response_model=ReviewResponse)
 async def post_review(
     req: ReviewRequest,
+    requester: Annotated[Requester, Depends(get_requester)],
     session: AsyncSession = Depends(get_session),
 ):
-    # Load card with word
+    # Load card with word（只能评自己的卡）
     card = await session.scalar(
-        select(Card).where(Card.id == req.card_id).options(selectinload(Card.word))
+        select(Card)
+        .where(Card.id == req.card_id, Card.user_id == requester.user_id)
+        .options(selectinload(Card.word))
     )
     if not card:
         raise HTTPException(404, "Card not found")
@@ -130,7 +151,7 @@ async def post_review(
     # Write review log
     review_log = ReviewLog(
         card_id=card.id,
-        user_id=USER_ID,
+        user_id=requester.user_id,
         rating=req.rating,
         mode=req.mode,
         **log_fields,

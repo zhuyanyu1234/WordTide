@@ -16,7 +16,7 @@ from sqlalchemy import select, func
 
 from app.config import DB_URL
 from app.database import async_session
-from app.models import Wordbook, Word
+from app.models import Setting, Wordbook, Word
 from app.ecdict import backfill_wordbook
 
 DATA_FILE = Path(__file__).resolve().parent.parent / "data" / "bnc_coca_top3000.txt"
@@ -33,12 +33,19 @@ async def seed():
             print(f">> 词书 '{BOOK_NAME}' 已存在 (id={existing.id})，跳过建书")
             book_id = existing.id
         else:
-            book = Wordbook(name=BOOK_NAME, is_builtin=True, is_current=True)
+            book = Wordbook(name=BOOK_NAME, is_builtin=True, user_id=1)
             session.add(book)
             await session.flush()
             book_id = book.id
             await session.commit()
             print(f">> 已创建内置词书 '{BOOK_NAME}' (id={book_id})")
+        # 内置书设为游客（user_id=1）的当前词书
+        setting = await session.get(Setting, 1)
+        if setting is None:
+            session.add(Setting(user_id=1, current_book_id=book_id))
+        elif setting.current_book_id is None:
+            setting.current_book_id = book_id
+        await session.commit()
 
     # 2. 检查是否已有单词
     async with async_session() as session:

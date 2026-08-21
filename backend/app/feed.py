@@ -6,11 +6,16 @@
   ③ 懒建卡（无卡词）建卡 due=now+冷却，补不足
   ④ 全刷完（新词也空）→ 按记忆率最低（retrievability 升序）返回未来卡
 学习流永不中断，无完成页无弹窗。
+
+多用户：所有卡查询按 user_id 过滤；懒建卡归属当前用户。
+（words 共享、cards 私有——多用户下同一词每人有自己的卡）
 """
 from datetime import datetime, timedelta, timezone
-from sqlalchemy import select
+
+from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
+
 from app.fsrs_service import get_retrievability
 from app.models import Card, Word
 
@@ -23,6 +28,7 @@ async def next_cards(
     wordbook_id: int,
     limit: int = 10,
     exclude_ids: set[int] | None = None,
+    user_id: int = 1,
 ) -> tuple[list[Card], set[int]]:
     """三层无缝降级出队，永不返回空批（词书有词时）。
 
@@ -37,6 +43,7 @@ async def next_cards(
         .join(Word, Card.word_id == Word.id)
         .where(
             Word.wordbook_id == wordbook_id,
+            Card.user_id == user_id,
             Card.suspended.is_(False),
             Card.due <= now,
         )
@@ -57,6 +64,7 @@ async def next_cards(
             .join(Word, Card.word_id == Word.id)
             .where(
                 Word.wordbook_id == wordbook_id,
+                Card.user_id == user_id,
                 Card.state == 0,
                 Card.suspended.is_(False),
                 Card.due <= now,
@@ -73,11 +81,12 @@ async def next_cards(
 
     # ③ 仍不足则懒建卡：种子/异常导入可能只有 Word 没有 Card，
     #      按词序为无卡词创建新卡（state=0），due=now+冷却，保证任何词书都能无限推送
+    #      （outerjoin 必须按当前用户匹配，否则别人的卡会让懒建卡漏词）
     remaining = limit - len(cards)
     if remaining > 0:
         wordless_query = (
             select(Word)
-            .outerjoin(Card, Card.word_id == Word.id)
+            .outerjoin(Card, and_(Card.word_id == Word.id, Card.user_id == user_id))
             .where(
                 Word.wordbook_id == wordbook_id,
                 Card.id.is_(None),
@@ -90,7 +99,7 @@ async def next_cards(
             cooldown_due = now + NEW_CARD_COOLDOWN
             created = []
             for w in words:
-                card = Card(word_id=w.id, due=cooldown_due)
+                card = Card(word_id=w.id, user_id=user_id, due=cooldown_due)
                 session.add(card)
                 created.append(card)
             await session.commit()  # 拿 id
@@ -116,6 +125,7 @@ async def next_cards(
             .join(Word, Card.word_id == Word.id)
             .where(
                 Word.wordbook_id == wordbook_id,
+                Card.user_id == user_id,
                 Card.suspended.is_(False),
                 Card.due > now,
                 Card.reps > 0,

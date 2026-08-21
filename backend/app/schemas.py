@@ -264,3 +264,42 @@ class SentenceListResponse(BaseModel):
     items: list[SentenceOut]
     total: int
     has_more: bool
+
+
+# ── 账号（P2 多用户）──────────────────────────────────
+
+_EMAIL_RE = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+
+
+class RegisterRequest(BaseModel):
+    email: str = Field(pattern=_EMAIL_RE, max_length=200)
+    password: str = Field(min_length=8, max_length=100)
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(pattern=_EMAIL_RE, max_length=200)
+    password: str = Field(min_length=1, max_length=100)
+
+
+class VerifyRequest(BaseModel):
+    token: str = Field(min_length=10, max_length=200)
+
+
+class ChangePasswordRequest(BaseModel):
+    old_password: str = Field(min_length=1, max_length=100)
+    new_password: str = Field(min_length=8, max_length=100)
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: str = Field(pattern=_EMAIL_RE, max_length=200)
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=10, max_length=200)
+    new_password: str = Field(min_length=8, max_length=100)
+
+
+class MeOut(BaseModel):
+    is_guest: bool
+    email: str | None = None
+    nickname: str | None = None
