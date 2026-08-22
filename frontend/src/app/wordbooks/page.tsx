@@ -103,7 +103,9 @@ export default function WordbooksPage() {
   }, []);
 
   useEffect(() => {
-    void refresh();
+    void (async () => {
+      await refresh();
+    })();
   }, [refresh]);
 
   const handleCreate = async () => {

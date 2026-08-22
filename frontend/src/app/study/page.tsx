@@ -608,13 +608,15 @@ function LearnSession({ bookId }: { bookId: number }) {
   // 首次进入学习会话：无 wordtide:onboarded 标记则展示引导
   useEffect(() => {
     if (typeof window === "undefined") return;
-    try {
-      if (window.localStorage.getItem("wordtide:onboarded") !== "1") {
-        setOnboardStep(0);
+    void (async () => {
+      try {
+        if (window.localStorage.getItem("wordtide:onboarded") !== "1") {
+          setOnboardStep(0);
+        }
+      } catch {
+        // 存储不可用时静默跳过引导
       }
-    } catch {
-      // 存储不可用时静默跳过引导
-    }
+    })();
   }, []);
 
   const finishOnboard = useCallback(() => {

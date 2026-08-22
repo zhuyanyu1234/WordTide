@@ -25,9 +25,6 @@ const GRADE_OPTIONS: { value: GradeFilter; label: string }[] = [
   { value: "null", label: "未评级" },
 ];
 
-const primaryBtn =
-  "flex-1 rounded-xl bg-primary py-3 text-base font-semibold text-primary-foreground transition-colors hover:bg-primary/90 active:translate-y-px disabled:opacity-40";
-
 function LoadingScreen() {
   return (
     <div
@@ -117,9 +114,9 @@ export default function SentencesPage() {
   // 拉取列表（带过滤）
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    setError(false);
     (async () => {
+      setLoading(true);
+      setError(false);
       try {
         const params: SentenceListParams = { offset: 0, limit: LIST_LIMIT };
         if (selectedBook !== "all") params.wordbook_id = selectedBook;

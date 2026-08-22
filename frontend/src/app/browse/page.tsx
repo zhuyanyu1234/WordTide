@@ -101,10 +101,10 @@ function BrowseInner() {
   useEffect(() => {
     if (bookId == null) return;
     let cancelled = false;
-    setLoading(true);
     const pos = loadSavedPos(bookId);
     const cursor = Math.max(0, pos - 1);
     void (async () => {
+      setLoading(true);
       try {
         const res = await browseApi.fetch(bookId, cursor, BROWSE_PAGE_SIZE);
         if (cancelled) return;

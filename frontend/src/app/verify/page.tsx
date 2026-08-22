@@ -8,15 +8,16 @@ import { apiErrorMessage, authApi } from "@/lib/api";
 
 function VerifyInner() {
   const token = useSearchParams().get("token") ?? "";
-  const [state, setState] = useState<"pending" | "ok" | "fail">("pending");
-  const [message, setMessage] = useState("正在验证邮箱…");
+  // 无 token 直接以失败态初始化（渲染期派生，避免 effect 内同步 setState）
+  const [state, setState] = useState<"pending" | "ok" | "fail">(
+    token ? "pending" : "fail"
+  );
+  const [message, setMessage] = useState(
+    token ? "正在验证邮箱…" : "链接无效：缺少验证参数"
+  );
 
   useEffect(() => {
-    if (!token) {
-      setState("fail");
-      setMessage("链接无效：缺少验证参数");
-      return;
-    }
+    if (!token) return;
     void (async () => {
       try {
         const res = await authApi.verify(token);
