@@ -7,7 +7,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.guest_reset import start_guest_reset_task
@@ -33,6 +33,17 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="WordTide API", version="0.1.0", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    """基础安全响应头（API 仅返回 JSON，CSP 留给前端层/边缘处理）。"""
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    return response
+
 
 # 一期仅本地前端（Next.js @ localhost:3000）跨域调用
 app.add_middleware(

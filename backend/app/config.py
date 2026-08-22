@@ -42,6 +42,14 @@ SMTP_FROM: str | None = os.getenv("SMTP_FROM") or os.getenv("SMTP_USER")
 # 邮件里链接到的前端地址（验证/重置链接拼这个前缀）
 FRONTEND_BASE_URL: str = os.getenv("FRONTEND_BASE_URL", "http://localhost:3000")
 
+# 登录 Cookie 的 Secure 标志：本地 HTTP 开发保持关闭；HTTPS 部署时设 COOKIE_SECURE=true
+COOKIE_SECURE: bool = os.getenv("COOKIE_SECURE", "").strip().lower() in (
+    "1",
+    "true",
+    "yes",
+    "on",
+)
+
 
 def smtp_available() -> bool:
     return bool(SMTP_HOST and SMTP_USER and SMTP_PASS)

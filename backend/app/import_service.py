@@ -30,6 +30,7 @@ from app.models import Card, Word, Wordbook
 class ImportTask:
     task_id: str
     wordbook_id: int
+    user_id: int = 0  # 发起者，进度查询时校验归属
     status: str = "running"  # running / done / failed
     total: int = 0
     done: int = 0
@@ -270,7 +271,9 @@ async def run_import(
 MAX_WORDS_PER_IMPORT = 50_000
 
 
-def start_import(session_factory, wordbook_id: int, filename: str, raw: bytes) -> str:
+def start_import(
+    session_factory, user_id: int, wordbook_id: int, filename: str, raw: bytes
+) -> str:
     """解析文件并启动异步导入任务。返回 task_id。"""
     # 清理已结束超过 10 分钟的任务，防止 _tasks 无限增长
     now = time.monotonic()
@@ -279,7 +282,9 @@ def start_import(session_factory, wordbook_id: int, filename: str, raw: bytes) -
             del _tasks[tid]
 
     task_id = uuid.uuid4().hex[:12]
-    _tasks[task_id] = ImportTask(task_id=task_id, wordbook_id=wordbook_id)
+    _tasks[task_id] = ImportTask(
+        task_id=task_id, user_id=user_id, wordbook_id=wordbook_id
+    )
 
     try:
         entries = parse_file(filename, raw)

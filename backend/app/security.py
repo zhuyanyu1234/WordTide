@@ -6,6 +6,7 @@
 所有业务路由经 get_requester 取身份；需登录的路由（导入/改密等）用 require_user。
 """
 
+import hashlib
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -47,6 +48,11 @@ def new_token(kind: str) -> tuple[str, datetime]:
     return secrets.token_urlsafe(32), datetime.now(timezone.utc) + _TOKEN_TTL[kind]
 
 
+def hash_token(token: str) -> str:
+    """token 入库/查询统一走 SHA-256：数据库泄露拿不到可用 token。"""
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
 # ── JWT ───────────────────────────────────────────────
 
 def issue_jwt(user_id: int) -> str:
@@ -58,10 +64,11 @@ def issue_jwt(user_id: int) -> str:
     return jwt.encode(payload, JWT_SECRET, algorithm="HS256")
 
 
-def _decode_jwt(token: str) -> int | None:
+def _decode_jwt(token: str) -> tuple[int, int] | None:
+    """校验签名与 exp，返回 (user_id, iat)。iat 缺失视为非法。"""
     try:
         payload = jwt.decode(token, JWT_SECRET, algorithms=["HS256"])
-        return int(payload["sub"])
+        return int(payload["sub"]), int(payload["iat"])
     except (jwt.InvalidTokenError, KeyError, ValueError):
         return None
 
@@ -82,17 +89,26 @@ async def get_requester(
 ) -> Requester:
     """无有效登录态 → 游客；有效 → 登录用户。任何路由都可用。"""
     if wt_token and JWT_SECRET:
-        user_id = _decode_jwt(wt_token)
-        if user_id is not None and user_id != GUEST_USER_ID:
-            user = await session.get(User, user_id)
-            if user is not None and user.is_verified:
-                return Requester(
-                    user_id=user.id,
-                    is_guest=False,
-                    email=user.email,
-                    nickname=user.nickname,
-                )
+        decoded = _decode_jwt(wt_token)
+        if decoded is not None:
+            user_id, iat = decoded
+            if user_id != GUEST_USER_ID:
+                user = await session.get(User, user_id)
+                if user is not None and user.is_verified and not _jwt_revoked(user, iat):
+                    return Requester(
+                        user_id=user.id,
+                        is_guest=False,
+                        email=user.email,
+                        nickname=user.nickname,
+                    )
     return Requester(user_id=GUEST_USER_ID, is_guest=True)
+
+
+def _jwt_revoked(user: User, iat: int) -> bool:
+    """改密/重置后吊销旧登录态：签发时间早于 token_valid_after 即失效。"""
+    if user.token_valid_after is None:
+        return False
+    return datetime.fromtimestamp(iat, tz=timezone.utc) < user.token_valid_after
 
 
 async def require_user(

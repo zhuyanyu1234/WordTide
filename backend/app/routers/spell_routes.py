@@ -141,6 +141,8 @@ async def spell_check(
     word = await session.get(Word, req.word_id)
     if word is None:
         raise HTTPException(status_code=404, detail="单词不存在")
+    # word_id 来自客户端，必须校验所属词书对当前用户可见，防跨用户枚举词条
+    await get_visible_book(session, word.wordbook_id, requester.user_id)
 
     accepted = [word.headword]
     if word.variants:

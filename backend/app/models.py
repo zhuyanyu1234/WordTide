@@ -34,16 +34,23 @@ class User(Base):
     """注册用户（P2 账号体系）。user_id=1 保留给游客（不入本表）。"""
 
     __tablename__ = "users"
+    __table_args__ = (
+        Index("idx_users_verify_token", "verify_token"),
+        Index("idx_users_reset_token", "reset_token"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     email: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
     password_hash: Mapped[str] = mapped_column(Text, nullable=False)
     nickname: Mapped[str | None] = mapped_column(Text)
     is_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # token 只存 SHA-256 哈希（DB 泄露不致待激活/待重置账号被接管）
     verify_token: Mapped[str | None] = mapped_column(Text)
     verify_token_expires: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     reset_token: Mapped[str | None] = mapped_column(Text)
     reset_token_expires: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # 改密/重置后吊销此前签发的所有 JWT（iat 早于该时间的登录态失效）
+    token_valid_after: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

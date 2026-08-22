@@ -29,6 +29,7 @@ from app.schemas import (
     SentenceOut,
 )
 from app.security import Requester, get_requester
+from app.user_context import get_visible_book
 
 router = APIRouter(prefix="/api/sentences", tags=["sentences"])
 
@@ -128,6 +129,8 @@ async def evaluate(
     word = await session.get(Word, body.word_id)
     if word is None:
         raise HTTPException(status_code=404, detail="单词不存在")
+    # word_id 来自客户端，必须校验所属词书对当前用户可见，防跨用户枚举词条
+    await get_visible_book(session, word.wordbook_id, requester.user_id)
 
     if not await _has_predicate(session, body.sentence):
         result = {

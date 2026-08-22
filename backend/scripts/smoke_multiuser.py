@@ -20,7 +20,7 @@ from sqlalchemy import delete
 
 from app.database import async_session
 from app.models import Card, ReviewLog, Sentence, Setting, User
-from app.security import hash_password, new_token
+from app.security import hash_password, hash_token, new_token
 
 FRONT = "http://localhost:3000"
 API = "http://localhost:8000"
@@ -71,7 +71,7 @@ async def create_verified_user() -> int:
 
 
 async def set_user_token(kind: str) -> str:
-    """模拟邮件已发出：给测试用户直接写 verify/reset token 及有效期。"""
+    """模拟邮件已发出：给测试用户直接写 verify/reset token 及有效期（入库为哈希）。"""
     token, expires = new_token(kind)
     async with async_session() as session:
         uid = await session.scalar(
@@ -79,10 +79,10 @@ async def set_user_token(kind: str) -> str:
         )
         u = await session.get(User, uid)
         if kind == "verify":
-            u.verify_token = token
+            u.verify_token = hash_token(token)
             u.verify_token_expires = expires
         else:
-            u.reset_token = token
+            u.reset_token = hash_token(token)
             u.reset_token_expires = expires
         await session.commit()
     return token
