@@ -32,9 +32,9 @@ interface SpellResult {
 const LIMIT_OPTIONS = [10, 20, 50];
 
 const primaryBtn =
-  "flex-1 rounded-xl bg-primary py-3 text-base font-semibold text-primary-foreground transition-colors hover:bg-primary/90 active:translate-y-px disabled:opacity-40";
+  "flex-1 rounded-md bg-primary py-3 text-base font-semibold text-primary-foreground transition-colors hover:bg-primary/90 active:translate-y-px disabled:opacity-40";
 const secondaryBtn =
-  "flex-1 rounded-xl border py-3 text-base font-semibold transition-colors hover:bg-muted active:translate-y-px disabled:opacity-40";
+  "flex-1 rounded-md border py-3 text-base font-semibold transition-colors hover:bg-muted active:translate-y-px disabled:opacity-40";
 
 // 把拼写错词（SpellSessionItem）适配成 SentencePanel 需要的 FeedCard
 function toFeedCard(item: SpellSessionItem): FeedCard {
@@ -246,10 +246,10 @@ function SpellInner() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.28, ease: "easeOut" }}
-            className="w-full rounded-2xl border bg-card p-8 shadow-sm"
+            className="w-full rounded-lg border bg-card p-8"
           >
             <div className="flex items-center gap-3">
-              <div className="flex size-10 items-center justify-center rounded-xl bg-violet-500/10 text-violet-600 dark:text-violet-400">
+              <div className="flex size-10 items-center justify-center rounded-md bg-muted text-muted-foreground">
                 <Sparkles className="size-5" />
               </div>
               <div>
@@ -274,7 +274,7 @@ function SpellInner() {
                     key={n}
                     type="button"
                     onClick={() => setLimit(n)}
-                    className={`rounded-xl border py-2.5 text-sm font-semibold transition-colors ${
+                    className={`rounded-md border py-2.5 text-sm font-semibold transition-colors ${
                       limit === n
                         ? "border-primary bg-primary text-primary-foreground"
                         : "hover:bg-muted"
@@ -286,7 +286,7 @@ function SpellInner() {
               </div>
             </div>
 
-            <div className="mt-6 flex items-center justify-between rounded-xl border px-4 py-3">
+            <div className="mt-6 flex items-center justify-between rounded-md border px-4 py-3">
               <div>
                 <p className="text-sm font-medium">写回复习计划</p>
                 <p className="text-xs text-muted-foreground">
@@ -366,7 +366,7 @@ function SpellInner() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -16 }}
               transition={{ duration: 0.22, ease: "easeOut" }}
-              className="w-full rounded-2xl border bg-card p-8 shadow-sm"
+              className="w-full rounded-lg border bg-card p-8"
             >
               <div className="space-y-1.5 text-center">
                 <DefinitionBlock
@@ -398,7 +398,7 @@ function SpellInner() {
                   autoCorrect="off"
                   spellCheck={false}
                   disabled={feedback === "correct"}
-                  className={`w-full rounded-xl border bg-background px-4 py-3 text-center font-mono text-2xl font-bold tracking-wide outline-none transition-colors placeholder:text-base placeholder:font-normal placeholder:text-muted-foreground/50 focus:border-primary ${
+                  className={`w-full rounded-md border bg-background px-4 py-3 text-center font-mono text-2xl font-bold tracking-wide outline-none transition-colors placeholder:text-base placeholder:font-normal placeholder:text-muted-foreground/50 focus:border-primary ${
                     feedback === "correct"
                       ? "border-green-500 text-green-600"
                       : feedback === "wrong"
@@ -493,7 +493,7 @@ function SpellInner() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.28, ease: "easeOut" }}
-            className="w-full rounded-2xl border bg-card p-8 shadow-sm"
+            className="w-full rounded-lg border bg-card p-8"
           >
             <SentencePanel card={card} onDone={handleSentenceDone} />
           </motion.div>
@@ -516,7 +516,7 @@ function SpellInner() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.28, ease: "easeOut" }}
-          className="w-full rounded-2xl border bg-card p-8 shadow-sm"
+          className="w-full rounded-lg border bg-card p-8"
         >
           <div className="text-center">
             <p className="text-sm text-muted-foreground">正确率</p>

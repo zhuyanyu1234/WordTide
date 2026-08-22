@@ -41,7 +41,7 @@ function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void 
       }`}
     >
       <span
-        className={`absolute top-0.5 size-4 rounded-full bg-background shadow-sm transition-all ${
+        className={`absolute top-0.5 size-4 rounded-full bg-background transition-all ${
           on ? "left-[1.125rem]" : "left-0.5"
         }`}
       />
@@ -113,7 +113,7 @@ export function SettingsPanel({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: -6 }}
             transition={{ duration: 0.18, ease: "easeOut" }}
-            className="fixed top-16 right-4 z-50 w-72 rounded-2xl border bg-card p-2 shadow-xl"
+            className="fixed top-16 right-4 z-50 w-72 rounded-lg border bg-card p-2 shadow-md"
           >
             <div className="flex items-center justify-between px-3 py-1.5">
               <p className="text-base font-semibold">设置</p>
@@ -126,7 +126,7 @@ export function SettingsPanel({
                 <X className="size-4" />
               </button>
             </div>
-            <div className="mt-1 divide-y divide-border rounded-xl border bg-muted/30">
+            <div className="mt-1 divide-y divide-border rounded-md border bg-muted/30">
               <div className="px-3 py-2.5">
                 <p className="flex items-center gap-1 text-sm font-medium">
                   主题
@@ -143,7 +143,7 @@ export function SettingsPanel({
                       onClick={() => changeTheme(opt.key)}
                       className={`rounded-md py-1.5 text-sm transition-colors ${
                         theme === opt.key
-                          ? "bg-background font-medium shadow-sm"
+                          ? "bg-background font-medium"
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >

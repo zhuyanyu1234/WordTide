@@ -84,9 +84,9 @@ function saveExcludeIds(storageKey: string, ids: number[]): void {
 // ── 通用 UI ────────────────────────────────────────────
 
 const primaryBtn =
-  "flex-1 rounded-xl bg-primary py-3 text-base font-semibold text-primary-foreground transition-colors hover:bg-primary/90 active:translate-y-px";
+  "flex-1 rounded-md bg-primary py-3 text-base font-semibold text-primary-foreground transition-colors hover:bg-primary/90 active:translate-y-px";
 const secondaryBtn =
-  "flex-1 rounded-xl border py-3 text-base font-semibold transition-colors hover:bg-muted active:translate-y-px";
+  "flex-1 rounded-md border py-3 text-base font-semibold transition-colors hover:bg-muted active:translate-y-px";
 
 const iconBtn =
   "flex size-9 items-center justify-center rounded-full border bg-card text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary";
@@ -166,7 +166,7 @@ function OnboardingOverlay({ onDone }: { onDone: () => void }) {
         initial={{ opacity: 0, scale: 0.96, y: 8 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.22, ease: "easeOut" }}
-        className="w-full max-w-sm rounded-2xl border bg-card p-6 shadow-2xl"
+        className="w-full max-w-sm rounded-lg border bg-card p-6 shadow-md"
       >
         <div className="flex items-center justify-between">
           <p className="text-sm font-semibold text-muted-foreground">
@@ -849,7 +849,7 @@ function LearnSession({ bookId }: { bookId: number }) {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -16 }}
               transition={{ duration: 0.28, ease: "easeOut" }}
-              className="w-full rounded-2xl border bg-card p-8 shadow-sm"
+              className="w-full rounded-lg border bg-card p-8"
             >
               <SentencePanel card={sentenceFor} onDone={goNext} />
             </motion.div>
@@ -860,9 +860,9 @@ function LearnSession({ bookId }: { bookId: number }) {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -16 }}
               transition={{ duration: 0.28, ease: "easeOut" }}
-              className="w-full rounded-2xl border bg-card p-8 shadow-sm"
+              className="w-full rounded-lg border bg-card p-8"
             >
-              <p className="text-center text-xs font-medium text-violet-600 dark:text-violet-400">
+              <p className="text-center text-xs font-medium text-primary">
                 拼写强化 · 上次的困难词
               </p>
 
@@ -977,7 +977,7 @@ function LearnSession({ bookId }: { bookId: number }) {
                     className="mt-4 flex min-h-[280px] flex-col"
                   >
                     <div className="text-center">
-                      <h2 className="flex min-h-[1.25em] flex-wrap items-center justify-center gap-[0.05em] text-4xl font-bold tracking-tight sm:text-5xl">
+                      <h2 className="flex min-h-[1.25em] flex-wrap items-center justify-center gap-[0.05em] font-display text-4xl font-medium tracking-tight sm:text-5xl">
                         {card.headword.split("").map((ch, i) => {
                           if (ch === " ") return <span key={i} className="w-[0.5em]" />;
                           const settled =
@@ -1063,7 +1063,7 @@ function LearnSession({ bookId }: { bookId: number }) {
                             opacity: { duration: 1.4, repeat: Infinity, ease: "easeInOut" },
                             y: { duration: 0.2, ease: "easeOut" },
                           }}
-                          className="flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 py-3 text-base font-semibold text-red-600 transition-colors hover:bg-red-100 dark:border-red-500/30 dark:bg-red-500/10 dark:hover:bg-red-500/20"
+                          className="flex w-full items-center justify-center gap-2 rounded-md border border-red-200 bg-red-50 py-3 text-base font-semibold text-red-600 transition-colors hover:bg-red-100 dark:border-red-500/30 dark:bg-red-500/10 dark:hover:bg-red-500/20"
                         >
                           <RotateCcw className="size-4" />
                           马上重拼，直到拼对 <span className="text-sm font-normal opacity-70">(回车)</span>
@@ -1086,7 +1086,7 @@ function LearnSession({ bookId }: { bookId: number }) {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -16 }}
                 transition={{ duration: 0.28, ease: "easeOut" }}
-                className="w-full rounded-2xl border bg-card p-8 shadow-sm"
+                className="w-full rounded-lg border bg-card p-8"
               >
                 <StudyCard
                   card={card}
@@ -1274,10 +1274,10 @@ function BrowseSession({ bookId }: { bookId: number }) {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -16 }}
               transition={{ duration: 0.22, ease: "easeOut" }}
-              className="flex min-h-[320px] w-full flex-col rounded-2xl border bg-card p-8 text-center shadow-sm"
+              className="flex min-h-[320px] w-full flex-col rounded-lg border bg-card p-8 text-center"
             >
               <div className="flex items-center justify-center gap-3">
-                <h2 className="text-4xl font-bold tracking-tight sm:text-5xl">
+                <h2 className="font-display text-4xl font-medium tracking-tight sm:text-5xl">
                   {word.headword}
                 </h2>
                 {word.phonetic && (

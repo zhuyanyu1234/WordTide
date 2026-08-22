@@ -55,7 +55,7 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: -340, opacity: 0.5 }}
             transition={{ duration: 0.25, ease: "easeOut" }}
-            className="fixed top-3 left-3 z-50 flex max-h-[calc(100vh-1.5rem)] w-80 flex-col rounded-2xl border bg-card p-4 shadow-xl"
+            className="fixed top-3 left-3 z-50 flex max-h-[calc(100vh-1.5rem)] w-80 flex-col rounded-lg border bg-card p-4 shadow-md"
           >
             <div className="flex items-center justify-between">
               <span className="text-lg font-bold tracking-tight">词汐</span>
@@ -77,7 +77,7 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
                   onClick={() => setTab(t.key)}
                   className={`rounded-md py-1.5 text-sm transition-colors ${
                     tab === t.key
-                      ? "bg-background font-medium shadow-sm"
+                      ? "bg-background font-medium"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -90,15 +90,15 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
               {tab === "history" && (
                 <div>
                   <div className="grid grid-cols-2 gap-2">
-                    <div className="rounded-xl border bg-muted/40 p-3">
+                    <div className="rounded-md border bg-muted/40 p-3">
                       <p className="text-xs text-muted-foreground">累计学习</p>
-                      <p className="mt-1 text-2xl font-bold">
+                      <p className="mt-1 font-display text-2xl font-medium">
                         {statsQuery.data?.total_reviews ?? "—"}
                       </p>
                     </div>
-                    <div className="rounded-xl border bg-muted/40 p-3">
+                    <div className="rounded-md border bg-muted/40 p-3">
                       <p className="text-xs text-muted-foreground">成功记住</p>
-                      <p className="mt-1 text-2xl font-bold text-green-600 dark:text-green-400">
+                      <p className="mt-1 font-display text-2xl font-medium">
                         {statsQuery.data?.successful_reviews ?? "—"}
                       </p>
                     </div>
@@ -132,7 +132,7 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
                         <span
                           className={`rounded-full px-2 py-0.5 text-[10px] ${
                             item.has_sentence
-                              ? "bg-green-100 text-green-700 dark:bg-green-500/15 dark:text-green-400"
+                              ? "border border-green-600/25 text-green-700 dark:border-green-400/25 dark:text-green-400"
                               : "bg-muted text-muted-foreground"
                           }`}
                         >
@@ -187,25 +187,25 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
                   <p className="text-lg font-semibold">你好，学习者！</p>
                   <p className="text-muted-foreground">
                     你已经在词汐学习了{" "}
-                    <span className="font-bold text-blue-600 dark:text-blue-400">
+                    <span className="font-semibold text-primary">
                       {statsQuery.data?.total_reviews ?? "—"}
                     </span>{" "}
                     张卡片，
                   </p>
                   <p className="text-muted-foreground">
                     成功记住{" "}
-                    <span className="font-bold text-green-600 dark:text-green-400">
+                    <span className="font-semibold text-primary">
                       {statsQuery.data?.successful_reviews ?? "—"}
                     </span>{" "}
                     次，完成了{" "}
-                    <span className="font-bold text-purple-600 dark:text-purple-400">
+                    <span className="font-semibold text-primary">
                       {statsQuery.data?.perfect_sentences ?? "—"}
                     </span>{" "}
                     个完美无瑕的造句，
                   </p>
                   <p className="text-muted-foreground">
                     今日学习{" "}
-                    <span className="font-bold text-amber-600 dark:text-amber-400">
+                    <span className="font-semibold text-primary">
                       {statsQuery.data?.today_reviews ?? "—"}
                     </span>{" "}
                     张卡片。

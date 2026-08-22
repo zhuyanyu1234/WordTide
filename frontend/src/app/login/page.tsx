@@ -48,12 +48,12 @@ function LoginInner() {
 
   return (
     <main className="flex flex-1 items-center justify-center px-4 py-10">
-      <div className="w-full max-w-sm rounded-2xl border bg-white p-6 shadow-sm dark:bg-zinc-950">
+      <div className="w-full max-w-sm rounded-lg border bg-card p-6">
         <h1 className="text-center text-xl font-semibold">
           {tab === "login" ? "登录词汐" : "注册词汐账号"}
         </h1>
 
-        <div className="mt-5 grid grid-cols-2 rounded-xl bg-muted p-1 text-sm">
+        <div className="mt-5 grid grid-cols-2 rounded-md bg-muted p-1 text-sm">
           {(["login", "register"] as const).map((t) => (
             <button
               key={t}
@@ -65,7 +65,7 @@ function LoginInner() {
               }}
               className={`rounded-lg py-2 font-medium transition-colors ${
                 tab === t
-                  ? "bg-white text-foreground shadow-sm dark:bg-zinc-900"
+                  ? "bg-background text-foreground"
                   : "text-muted-foreground"
               }`}
             >
@@ -76,7 +76,7 @@ function LoginInner() {
 
         {ok ? (
           <div className="mt-6 flex flex-col gap-4 text-center">
-            <p className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">
+            <p className="rounded-md bg-emerald-50 px-4 py-3 text-sm text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">
               {ok}
             </p>
             <button
@@ -104,7 +104,7 @@ function LoginInner() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="rounded-xl border bg-transparent px-3 py-2.5 outline-none focus:ring-2 focus:ring-ring"
+                className="rounded-md border bg-transparent px-3 py-2.5 outline-none focus:ring-2 focus:ring-ring"
               />
             </label>
             <label className="flex flex-col gap-1.5 text-sm">
@@ -117,7 +117,7 @@ function LoginInner() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={tab === "register" ? "至少 8 位" : "输入密码"}
-                className="rounded-xl border bg-transparent px-3 py-2.5 outline-none focus:ring-2 focus:ring-ring"
+                className="rounded-md border bg-transparent px-3 py-2.5 outline-none focus:ring-2 focus:ring-ring"
               />
             </label>
             {tab === "register" && (
@@ -130,13 +130,13 @@ function LoginInner() {
                   value={confirm}
                   onChange={(e) => setConfirm(e.target.value)}
                   placeholder="再输入一次密码"
-                  className="rounded-xl border bg-transparent px-3 py-2.5 outline-none focus:ring-2 focus:ring-ring"
+                  className="rounded-md border bg-transparent px-3 py-2.5 outline-none focus:ring-2 focus:ring-ring"
                 />
               </label>
             )}
 
             {error && (
-              <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-600 dark:bg-red-500/10 dark:text-red-400">
+              <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-600 dark:bg-red-500/10 dark:text-red-400">
                 {error}
               </p>
             )}
@@ -144,7 +144,7 @@ function LoginInner() {
             <button
               type="submit"
               disabled={busy}
-              className="flex items-center justify-center gap-2 rounded-xl bg-primary py-2.5 font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+              className="flex items-center justify-center gap-2 rounded-md bg-primary py-2.5 font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
             >
               {busy && <Loader2 className="size-4 animate-spin" />}
               {tab === "login" ? "登录" : "注册并发送验证邮件"}

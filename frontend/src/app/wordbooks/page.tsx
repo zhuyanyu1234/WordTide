@@ -54,7 +54,7 @@ function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="relative w-full max-w-sm rounded-lg border bg-card p-5 text-card-foreground shadow-lg"
+        className="relative w-full max-w-sm rounded-lg border bg-card p-5 text-card-foreground shadow-md"
       >
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-semibold">{title}</h3>
@@ -158,7 +158,7 @@ export default function WordbooksPage() {
   };
 
   return (
-    <div className="min-h-[calc(100vh-3rem)] flex-1 bg-zinc-50 dark:bg-zinc-950">
+    <div className="min-h-[calc(100vh-3rem)] flex-1 bg-background">
       <div className="mx-auto w-full max-w-5xl px-4 py-8">
         {/* 顶部标题 + 新建 */}
         <div className="flex items-center justify-between gap-4">
@@ -205,9 +205,9 @@ export default function WordbooksPage() {
                 <div
                   key={book.id}
                   className={cn(
-                    "flex flex-col gap-3 rounded-lg border bg-card p-4 text-card-foreground shadow-sm",
+                    "flex flex-col gap-3 rounded-lg border bg-card p-4 text-card-foreground",
                     book.is_builtin &&
-                      "border-blue-500/60 dark:border-blue-400/50"
+                      "border-primary/40"
                   )}
                 >
                   {/* 名称 + 徽章 */}
@@ -218,14 +218,10 @@ export default function WordbooksPage() {
                           {book.name}
                         </h3>
                         {book.is_builtin && (
-                          <span className="shrink-0 rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-500/15 dark:text-blue-400">
-                            📌 内置
-                          </span>
+                          <span className="shrink-0 rounded-full border border-primary/30 px-2 py-0.5 text-xs font-medium text-primary">内置</span>
                         )}
                         {book.is_current && (
-                          <span className="shrink-0 rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700 dark:bg-green-500/15 dark:text-green-400">
-                            ✓ 当前
-                          </span>
+                          <span className="shrink-0 rounded-full border border-green-600/25 px-2 py-0.5 text-xs font-medium text-green-700 dark:border-green-400/25 dark:text-green-400">当前</span>
                         )}
                       </div>
                       <p className="mt-1 text-xs text-muted-foreground">
@@ -240,7 +236,7 @@ export default function WordbooksPage() {
                     <span className="rounded-md bg-muted px-2 py-0.5 text-muted-foreground">
                       共 {book.word_count} 词
                     </span>
-                    <span className="rounded-md bg-green-100 px-2 py-0.5 font-medium text-green-700 dark:bg-green-500/15 dark:text-green-400">
+                    <span className="border border-green-600/25 px-2 py-0.5 text-green-700 dark:border-green-400/25 dark:text-green-400">
                       已补全 {book.filled_count}
                     </span>
                     <span className="rounded-md bg-muted px-2 py-0.5 text-muted-foreground">
@@ -250,9 +246,9 @@ export default function WordbooksPage() {
 
                   {/* 补全进度条 */}
                   {book.word_count > 0 && (
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                    <div className="h-1 w-full overflow-hidden rounded-full bg-muted">
                       <div
-                        className="h-full rounded-full bg-green-500/80 transition-all duration-500"
+                        className="h-full rounded-full bg-primary transition-all duration-500"
                         style={{ width: `${fillPercent}%` }}
                       />
                     </div>

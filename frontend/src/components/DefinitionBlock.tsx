@@ -19,8 +19,8 @@ export function DefinitionBlock({
     return (
       <>
         {senses.slice(0, sliceTo ?? undefined).map((sense, i) => (
-          <p key={i} className="text-lg leading-relaxed">
-            <span className="mr-1.5 text-sm font-semibold text-muted-foreground">
+          <p key={i} className="text-base leading-relaxed text-foreground/90">
+            <span className="mr-1.5 font-mono text-xs italic text-muted-foreground">
               {sense.pos}
             </span>
             {sense.meanings.join("；")}
@@ -30,7 +30,7 @@ export function DefinitionBlock({
     );
   }
   if (definitionCn) {
-    return <p className="text-lg leading-relaxed">{definitionCn}</p>;
+    return <p className="text-base leading-relaxed text-foreground/90">{definitionCn}</p>;
   }
   if (fallback != null) {
     return <p className="text-sm text-muted-foreground">{fallback}</p>;

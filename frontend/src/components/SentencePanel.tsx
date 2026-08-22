@@ -15,15 +15,15 @@ interface SentencePanelProps {
 const VERDICTS = [
   {
     title: "这个句子没过关",
-    cls: "text-red-600 bg-red-100 dark:bg-red-500/15",
+    cls: "border border-red-600/25 text-red-600 dark:border-red-400/25 dark:text-red-400",
   },
   {
     title: "不错的句子！",
-    cls: "text-blue-600 bg-blue-100 dark:bg-blue-500/15",
+    cls: "border border-primary/30 text-primary",
   },
   {
     title: "完美无瑕的句子！",
-    cls: "text-green-600 bg-green-100 dark:bg-green-500/15",
+    cls: "border border-green-600/25 text-green-700 dark:border-green-400/25 dark:text-green-400",
   },
 ] as const;
 
@@ -123,7 +123,7 @@ export function SentencePanel({ card, onDone }: SentencePanelProps) {
           >
             <Volume2 className="size-4" />
           </button>
-          <h2 className="text-3xl font-bold tracking-tight">{card.headword}</h2>
+          <h2 className="font-display text-3xl font-medium tracking-tight">{card.headword}</h2>
         </div>
         <div className="mt-3 space-y-1">
           <DefinitionBlock
@@ -167,7 +167,7 @@ export function SentencePanel({ card, onDone }: SentencePanelProps) {
               placeholder={`请用 "${card.headword}" 造一个句子...`}
               autoComplete="off"
               spellCheck={false}
-              className="w-full rounded-xl border border-input bg-background px-4 py-3 text-base outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="w-full rounded-md border border-input bg-background px-4 py-3 text-base outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
             />
             {notice && (
               <p
@@ -184,7 +184,7 @@ export function SentencePanel({ card, onDone }: SentencePanelProps) {
               type="button"
               onClick={() => void submit()}
               disabled={!text.trim() || submitting}
-              className="flex items-center gap-2 rounded-xl bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-40"
+              className="flex items-center gap-2 rounded-md bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-40"
             >
               {submitting ? (
                 <Loader2 className="size-4 animate-spin" />
@@ -229,7 +229,7 @@ export function SentencePanel({ card, onDone }: SentencePanelProps) {
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.18, duration: 0.22, ease: "easeOut" }}
-                className="w-full space-y-2 rounded-xl border bg-muted/40 px-4 py-3 text-left"
+                className="w-full space-y-2 rounded-md border bg-muted/40 px-4 py-3 text-left"
               >
                 {result.comment && (
                   <p className="text-sm leading-relaxed">{result.comment}</p>
@@ -248,7 +248,7 @@ export function SentencePanel({ card, onDone }: SentencePanelProps) {
                 animate={{ opacity: 1 }}
                 transition={{ delay: 0.24, duration: 0.2 }}
                 onClick={retry}
-                className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-base font-semibold text-primary-foreground transition-colors hover:bg-primary/90 active:translate-y-px"
+                className="mt-2 flex w-full items-center justify-center gap-2 rounded-md bg-primary py-3 text-base font-semibold text-primary-foreground transition-colors hover:bg-primary/90 active:translate-y-px"
               >
                 <RotateCcw className="size-4" />
                 重新造句 <span className="text-sm font-normal opacity-70">(回车)</span>
@@ -260,7 +260,7 @@ export function SentencePanel({ card, onDone }: SentencePanelProps) {
                 animate={{ opacity: 1 }}
                 transition={{ delay: 0.24, duration: 0.2 }}
                 onClick={onDone}
-                className="mt-2 w-full rounded-xl bg-primary py-3 text-base font-semibold text-primary-foreground transition-colors hover:bg-primary/90 active:translate-y-px"
+                className="mt-2 w-full rounded-md bg-primary py-3 text-base font-semibold text-primary-foreground transition-colors hover:bg-primary/90 active:translate-y-px"
               >
                 下一个 <span className="text-sm font-normal opacity-70">(空格)</span>
               </motion.button>

@@ -6,13 +6,8 @@ import {
   AlarmClock,
   BookOpen,
   CheckCircle2,
-  Flame,
   GraduationCap,
   Library,
-  Loader2,
-  MessageSquare,
-  PenLine,
-  Waves,
 } from "lucide-react";
 import {
   statsApi,
@@ -20,39 +15,6 @@ import {
   type TodayStats,
   type Wordbook,
 } from "@/lib/api";
-
-function StatCell({
-  label,
-  value,
-  unit,
-  icon,
-  className,
-}: {
-  label: string;
-  value: string;
-  unit?: string;
-  icon?: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <div className="rounded-xl border bg-card px-4 py-3">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p
-        className={`mt-1 flex items-center gap-1 text-2xl font-bold tracking-tight ${
-          className ?? ""
-        }`}
-      >
-        {icon}
-        {value}
-        {unit && (
-          <span className="ml-0.5 text-sm font-medium text-muted-foreground">
-            {unit}
-          </span>
-        )}
-      </p>
-    </div>
-  );
-}
 
 export default function Home() {
   const [books, setBooks] = useState<Wordbook[] | null>(null);
@@ -71,7 +33,7 @@ export default function Home() {
           const s = await statsApi.today();
           if (!cancelled) setStats(s);
         } catch {
-          // 统计接口失败不阻塞主页，四宫格显示占位符
+          // 统计接口失败不阻塞主页，统计行显示占位符
         }
       } catch {
         if (!cancelled) setError(true);
@@ -89,7 +51,7 @@ export default function Home() {
         <button
           type="button"
           onClick={() => window.location.reload()}
-          className="rounded-lg border px-4 py-2 text-sm font-medium transition-colors hover:bg-muted"
+          className="rounded-md border px-4 py-2 text-sm font-medium transition-colors hover:bg-muted"
         >
           重试
         </button>
@@ -102,9 +64,8 @@ export default function Home() {
       <div
         // 浏览器插件注入 data-trae-ref 会导致注水属性差异，属预期内，忽略
         suppressHydrationWarning
-        className="flex min-h-[60vh] flex-1 items-center justify-center gap-2 text-sm text-muted-foreground"
+        className="flex min-h-[60vh] flex-1 items-center justify-center text-sm text-muted-foreground"
       >
-        <Loader2 className="size-4 animate-spin" />
         加载中…
       </div>
     );
@@ -116,7 +77,7 @@ export default function Home() {
   const browseHref = current ? `/browse?book=${current.id}` : "/browse";
   const spellHref = current ? `/spell?book=${current.id}` : "/spell";
 
-  // 今日任务与四宫格依赖当前词书（待复习/进度按书核算）
+  // 今日任务与统计行依赖当前词书（待复习/进度按书核算）
   const dueNow = stats?.due_now ?? null;
   const taskDone = dueNow === 0;
   const progressPct =
@@ -124,108 +85,92 @@ export default function Home() {
       ? Math.round((stats.learned_words / stats.total_words) * 100)
       : null;
 
+  const statCells = [
+    { label: "今日待复习", value: dueNow === null ? "—" : String(dueNow) },
+    { label: "今日新学", value: stats ? String(stats.today_new) : "—" },
+    { label: "连续打卡", value: stats ? String(stats.streak_days) : "—" },
+    { label: "词书进度", value: progressPct === null ? "—" : `${progressPct}%` },
+  ];
+
   return (
-    <div className="flex flex-1 flex-col bg-gradient-to-b from-primary/5 via-background to-background">
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-12">
+    <div className="flex flex-1 flex-col">
+      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-10">
         {/* 品牌区 */}
-        <div className="flex items-center gap-3">
-          <div className="flex size-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-md">
-            <Waves className="size-6" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight">词汐 WordTide</h1>
-            <p className="text-sm text-muted-foreground">
-              让每个单词随记忆的潮汐，在最好的时刻归来
-            </p>
-          </div>
+        <div className="flex items-baseline gap-3">
+          <h1 className="text-xl font-semibold tracking-wide">词汐</h1>
+          <p className="text-sm text-muted-foreground">
+            让每个单词随记忆的潮汐，在最好的时刻归来
+          </p>
         </div>
 
         {noBooks ? (
           /* 无词书引导 */
-          <section className="mt-12 flex flex-col items-center gap-4 rounded-2xl border border-dashed bg-card/50 px-6 py-16 text-center">
-            <Library className="size-10 text-muted-foreground" />
+          <section className="mt-14 flex flex-col items-center gap-4 px-6 py-20 text-center">
+            <Library className="size-8 text-muted-foreground/60" />
             <div>
-              <p className="font-semibold">从一本词书开始</p>
+              <p className="font-medium">从一本词书开始</p>
               <p className="mt-1 text-sm text-muted-foreground">
                 新建词书并导入你的生词本，词汐会用 FSRS 算法安排复习
               </p>
             </div>
             <Link
               href="/wordbooks"
-              className="rounded-xl bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground shadow transition-colors hover:bg-primary/90"
+              className="rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/85"
             >
               去词书管理
             </Link>
           </section>
         ) : current ? (
           <>
-            {/* 今日任务条（F-REMIND） */}
-            <section
-              className={`mt-8 flex items-center gap-3 rounded-2xl border px-5 py-4 ${
-                taskDone
-                  ? "border-emerald-500/30 bg-emerald-500/10"
-                  : "border-amber-500/30 bg-amber-500/10"
-              }`}
-            >
+            {/* 今日任务：一条细线行 */}
+            <section className="mt-8 flex items-center gap-3 border-y py-3.5 text-sm">
               {taskDone ? (
-                <CheckCircle2 className="size-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <CheckCircle2 className="size-4 shrink-0 text-primary" />
               ) : (
-                <AlarmClock className="size-5 shrink-0 animate-pulse text-amber-600 dark:text-amber-400" />
+                <AlarmClock className="size-4 shrink-0 text-muted-foreground" />
               )}
               {taskDone ? (
-                <p className="text-sm font-medium text-emerald-700 dark:text-emerald-300">
-                  今日复习任务已完成，继续保持
-                </p>
+                <p className="text-muted-foreground">今日复习任务已完成，继续保持</p>
               ) : (
-                <p className="text-sm font-medium text-amber-700 dark:text-amber-300">
-                  今日任务 · 待复习 {dueNow} 张，建议完成
+                <p>
+                  今日任务 · 待复习 <span className="font-semibold">{dueNow}</span>{" "}
+                  张，建议完成
                 </p>
               )}
               {stats && !taskDone && stats.today_new + stats.today_reviews > 0 && (
-                <span className="ml-auto text-xs text-amber-600/80 dark:text-amber-400/80">
+                <span className="ml-auto text-xs text-muted-foreground">
                   已学 {stats.today_new + stats.today_reviews} 张
                 </span>
               )}
             </section>
 
-            {/* 四宫格（F-STATS） */}
-            <section className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <StatCell
-                label="今日待复习"
-                value={dueNow === null ? "—" : String(dueNow)}
-                unit="张"
-                className="text-amber-600 dark:text-amber-400"
-              />
-              <StatCell
-                label="今日新学"
-                value={stats ? String(stats.today_new) : "—"}
-                unit="词"
-                className="text-sky-600 dark:text-sky-400"
-              />
-              <StatCell
-                label="连续打卡"
-                value={stats ? String(stats.streak_days) : "—"}
-                unit="天"
-                icon={<Flame className="size-4 text-orange-500" />}
-                className="text-orange-600 dark:text-orange-400"
-              />
-              <StatCell
-                label="词书进度"
-                value={progressPct === null ? "—" : `${progressPct}%`}
-                className="text-primary"
-              />
+            {/* 统计行：细线分隔，衬线数字 */}
+            <section className="grid grid-cols-2 sm:grid-cols-4">
+              {statCells.map((s, i) => (
+                <div
+                  key={s.label}
+                  className={`py-4 pr-4 ${
+                    i === 1 || i === 2 ? "border-l pl-4" : ""
+                  } ${i >= 1 ? "sm:border-l sm:pl-4" : ""}`}
+                >
+                  <p className="text-xs text-muted-foreground">{s.label}</p>
+                  <p className="mt-1 font-display text-2xl font-medium tracking-tight">
+                    {s.value}
+                  </p>
+                </div>
+              ))}
             </section>
 
-            {/* 当前词书卡 + 继续学习（红点提醒） */}
-            <section className="mt-6 rounded-2xl border bg-card p-6 shadow-sm">
+            {/* 当前词书 + 继续学习（红点提醒） */}
+            <section className="mt-4 rounded-lg border bg-card p-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
-                  <BookOpen className="size-5 text-primary" />
+                  <BookOpen className="size-4 text-muted-foreground" />
                   <div>
-                    <h2 className="text-lg font-semibold tracking-tight">
+                    <h2 className="text-base font-semibold tracking-tight">
                       {current.name}
                     </h2>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="mt-0.5 text-xs text-muted-foreground">
                       共 {current.word_count} 词 · 已补全 {current.filled_count}
                       {stats && stats.total_words > 0 && (
                         <> · 已学 {stats.learned_words}</>
@@ -235,19 +180,17 @@ export default function Home() {
                 </div>
                 <Link
                   href="/wordbooks"
-                  className="rounded-lg border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  className="rounded-md border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                 >
                   切换词书
                 </Link>
               </div>
 
               {stats && stats.total_words > 0 && (
-                <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-muted">
+                <div className="mt-4 h-px bg-border">
                   <div
-                    className="h-full rounded-full bg-primary transition-all"
-                    style={{
-                      width: `${Math.max(progressPct ?? 0, 1.5)}%`,
-                    }}
+                    className="h-px bg-primary transition-all"
+                    style={{ width: `${Math.max(progressPct ?? 0, 1.5)}%` }}
                   />
                 </div>
               )}
@@ -255,14 +198,14 @@ export default function Home() {
               <div className="mt-5 flex flex-wrap items-center gap-3">
                 <Link
                   href={studyHref}
-                  className="relative flex items-center gap-2 rounded-xl bg-primary px-6 py-3 text-base font-semibold text-primary-foreground shadow transition-all hover:bg-primary/90 active:translate-y-px"
+                  className="relative flex items-center gap-2 rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/85"
                 >
-                  <GraduationCap className="size-5" />
+                  <GraduationCap className="size-4" />
                   继续学习
                   {dueNow !== null && dueNow > 0 && (
-                    <span className="absolute -right-1.5 -top-1.5 flex size-4">
+                    <span className="absolute -right-1.5 -top-1.5 flex size-3.5">
                       <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-60" />
-                      <span className="relative inline-flex size-4 rounded-full border-2 border-card bg-red-500" />
+                      <span className="relative inline-flex size-3.5 rounded-full border-2 border-card bg-red-500" />
                     </span>
                   )}
                 </Link>
@@ -272,74 +215,44 @@ export default function Home() {
               </div>
             </section>
 
-            {/* 辅助入口：浏览 / 拼写 / 我的造句 */}
-            <section className="mt-6 grid gap-4 sm:grid-cols-3">
-              <Link
-                href={browseHref}
-                className="group flex flex-col gap-3 rounded-2xl border bg-card p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-sky-500/50 hover:shadow-md"
-              >
-                <div className="flex size-10 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400">
-                  <BookOpen className="size-5" />
-                </div>
-                <div>
-                  <p className="font-semibold">浏览词书</p>
-                  <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                    按词序翻阅整本词书，不影响复习进度
+            {/* 辅助入口：安静的三栏 */}
+            <section className="mt-4 grid gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-3">
+              {[
+                { href: browseHref, title: "浏览词书", desc: "按词序翻阅，不影响复习进度" },
+                { href: spellHref, title: "拼写测试", desc: "看释义拼英文，可写回复习计划" },
+                { href: "/sentences", title: "我的造句", desc: "回顾造过的句子与评分" },
+              ].map((e) => (
+                <Link
+                  key={e.title}
+                  href={e.href}
+                  className="flex flex-col gap-1 bg-card p-5 transition-colors hover:bg-muted/50"
+                >
+                  <p className="text-sm font-medium">{e.title}</p>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    {e.desc}
                   </p>
-                </div>
-              </Link>
-              <Link
-                href={spellHref}
-                className="group flex flex-col gap-3 rounded-2xl border bg-card p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-violet-500/50 hover:shadow-md"
-              >
-                <div className="flex size-10 items-center justify-center rounded-xl bg-violet-500/10 text-violet-600 dark:text-violet-400">
-                  <PenLine className="size-5" />
-                </div>
-                <div>
-                  <p className="font-semibold">拼写测试</p>
-                  <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                    看释义拼英文，已学词优先，可写回复习计划
-                  </p>
-                </div>
-              </Link>
-              <Link
-                href="/sentences"
-                className="group flex flex-col gap-3 rounded-2xl border bg-card p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-amber-500/50 hover:shadow-md"
-              >
-                <div className="flex size-10 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
-                  <MessageSquare className="size-5" />
-                </div>
-                <div>
-                  <p className="font-semibold">我的造句</p>
-                  <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                    回顾为单词造过的句子与评分，巩固记忆
-                  </p>
-                </div>
-              </Link>
+                </Link>
+              ))}
             </section>
           </>
         ) : (
           /* 有词书但未设当前词书 */
-          <section className="mt-12 flex flex-col items-center gap-4 rounded-2xl border border-dashed bg-card/50 px-6 py-16 text-center">
-            <Library className="size-10 text-muted-foreground" />
+          <section className="mt-14 flex flex-col items-center gap-4 px-6 py-20 text-center">
+            <Library className="size-8 text-muted-foreground/60" />
             <div>
-              <p className="font-semibold">还没有选择当前词书</p>
+              <p className="font-medium">还没有选择当前词书</p>
               <p className="mt-1 text-sm text-muted-foreground">
                 去词书管理选一本，即可开始学习
               </p>
             </div>
             <Link
               href="/wordbooks"
-              className="rounded-xl bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground shadow transition-colors hover:bg-primary/90"
+              className="rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/85"
             >
               去选择词书
             </Link>
           </section>
         )}
-
-        <footer className="mt-auto pt-12 text-center text-xs text-muted-foreground/70">
-          FSRS 间隔重复 · 数据存储在本地 PostgreSQL
-        </footer>
       </main>
     </div>
   );

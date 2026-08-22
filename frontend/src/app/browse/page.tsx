@@ -38,9 +38,9 @@ function savePos(bookId: number, pos: number): void {
 }
 
 const primaryBtn =
-  "flex-1 rounded-xl bg-primary py-3 text-base font-semibold text-primary-foreground transition-colors hover:bg-primary/90 active:translate-y-px disabled:opacity-40";
+  "flex-1 rounded-md bg-primary py-3 text-base font-semibold text-primary-foreground transition-colors hover:bg-primary/90 active:translate-y-px disabled:opacity-40";
 const secondaryBtn =
-  "flex-1 rounded-xl border py-3 text-base font-semibold transition-colors hover:bg-muted active:translate-y-px disabled:opacity-40";
+  "flex-1 rounded-md border py-3 text-base font-semibold transition-colors hover:bg-muted active:translate-y-px disabled:opacity-40";
 
 function LoadingScreen() {
   return (
@@ -255,7 +255,7 @@ function BrowseInner() {
       </div>
 
       {/* 浏览模式提示 */}
-      <div className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-300">
+      <div className="rounded-md border px-3 py-2 text-xs text-muted-foreground">
         浏览模式不影响复习计划 · 浏览位置已自动保存
       </div>
 
@@ -268,7 +268,7 @@ function BrowseInner() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -16 }}
               transition={{ duration: 0.22, ease: "easeOut" }}
-              className="flex min-h-[320px] w-full flex-col rounded-2xl border bg-card p-8 text-center shadow-sm"
+              className="flex min-h-[320px] w-full flex-col rounded-lg border bg-card p-8 text-center"
             >
               <div className="flex items-center justify-center gap-3">
                 <button
@@ -279,7 +279,7 @@ function BrowseInner() {
                 >
                   <Volume2 className="size-4" />
                 </button>
-                <h2 className="text-4xl font-bold tracking-tight sm:text-5xl">
+                <h2 className="font-display text-4xl font-medium tracking-tight sm:text-5xl">
                   {word.headword}
                 </h2>
                 {word.phonetic && (

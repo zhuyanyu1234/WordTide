@@ -32,7 +32,7 @@ function VerifyInner() {
 
   return (
     <main className="flex flex-1 items-center justify-center px-4 py-10">
-      <div className="w-full max-w-sm rounded-2xl border bg-white p-6 text-center shadow-sm dark:bg-zinc-950">
+      <div className="w-full max-w-sm rounded-lg border bg-card p-6 text-center">
         {state === "pending" ? (
           <>
             <Loader2 className="mx-auto size-10 animate-spin text-muted-foreground" />
@@ -44,7 +44,7 @@ function VerifyInner() {
             <p className="mt-4 text-sm font-medium">{message}</p>
             <Link
               href="/login"
-              className="mt-6 inline-block rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+              className="mt-6 inline-block rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
             >
               去登录
             </Link>

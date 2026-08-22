@@ -76,17 +76,17 @@ export function StudyCard({
     settledTone === "green"
       ? {
           text: "记住了",
-          cls: "bg-green-100 text-green-700 dark:bg-green-500/15 dark:text-green-400",
+          cls: "border-green-600/25 text-green-700 dark:border-green-400/25 dark:text-green-400",
         }
       : settledTone === "yellow"
         ? {
             text: "还需巩固",
-            cls: "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400",
+            cls: "border-amber-600/25 text-amber-700 dark:border-amber-400/25 dark:text-amber-400",
           }
         : settledTone === "red"
           ? {
               text: "没记住",
-              cls: "bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-400",
+              cls: "border-red-600/25 text-red-700 dark:border-red-400/25 dark:text-red-400",
             }
           : null;
 
@@ -103,22 +103,22 @@ export function StudyCard({
               type="button"
               aria-label="播放发音"
               onClick={() => speakWord(card.headword)}
-              className="flex size-10 items-center justify-center rounded-full border bg-background text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary"
+              className="flex size-9 items-center justify-center rounded-full border text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary"
             >
               <Volume2 className="size-4" />
             </button>
             {card.early_review && (
-              <span className="rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-700 dark:bg-green-500/15 dark:text-green-400">
+              <span className="rounded-full border border-green-600/25 px-2.5 py-0.5 text-xs font-medium text-green-700 dark:border-green-400/25 dark:text-green-400">
                 超前复习
               </span>
             )}
-            <h1 className="text-5xl font-bold tracking-tight sm:text-6xl">
+            <h1 className="font-display text-5xl font-medium tracking-tight sm:text-6xl">
               {card.headword}
             </h1>
             {showPhonetic && card.phonetic && (
-              <p className="text-base text-muted-foreground">{card.phonetic}</p>
+              <p className="font-mono text-sm text-muted-foreground">{card.phonetic}</p>
             )}
-            <p className="text-xs text-muted-foreground/70">按 Tab 发音</p>
+            <p className="text-xs text-muted-foreground/60">按 Tab 发音</p>
           </motion.div>
         ) : (
           <motion.div
@@ -126,21 +126,23 @@ export function StudyCard({
             {...riseIn}
             className="flex min-h-[320px] flex-col px-1 text-center sm:px-4"
           >
-            <div className="flex items-center justify-center gap-3">
-              <h2 className={`text-4xl font-bold tracking-tight transition-colors sm:text-5xl ${wordColor}`}>
+            <div className="flex items-baseline justify-center gap-3">
+              <h2 className={`font-display text-4xl font-medium tracking-tight transition-colors sm:text-5xl ${wordColor}`}>
                 {card.headword}
               </h2>
               {showPhonetic && card.phonetic && (
-                <span className="text-sm text-muted-foreground">{card.phonetic}</span>
+                <span className="font-mono text-xs text-muted-foreground">{card.phonetic}</span>
               )}
               {settledBadge && (
-                <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${settledBadge.cls}`}>
+                <span className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${settledBadge.cls}`}>
                   {settledBadge.text}
                 </span>
               )}
             </div>
 
-            <div className="mt-6 space-y-1.5">
+            <div className="mx-auto mt-5 w-16 border-t" />
+
+            <div className="mt-4 space-y-1.5">
               <DefinitionBlock
                 senses={card.senses}
                 definitionCn={card.definition_cn}
@@ -149,9 +151,11 @@ export function StudyCard({
             </div>
 
             {(card.example_en || card.example_cn) && (
-              <div className="mt-5 space-y-1 rounded-lg border-l-2 border-muted pl-4 text-left">
+              <div className="mt-5 space-y-1 text-left sm:px-8">
                 {card.example_en && (
-                  <p className="text-sm italic text-foreground/90">{card.example_en}</p>
+                  <p className="font-display text-base italic text-foreground/90">
+                    {card.example_en}
+                  </p>
                 )}
                 {card.example_cn && (
                   <p className="text-xs text-muted-foreground">{card.example_cn}</p>
@@ -159,7 +163,7 @@ export function StudyCard({
               </div>
             )}
 
-            <p className="mt-auto pt-6 text-xs text-muted-foreground/70">
+            <p className="mt-auto pt-6 font-mono text-[11px] text-muted-foreground/70">
               难度 {fsrs.difficulty.toFixed(1)} · 稳定性 {fsrs.stability.toFixed(1)}天 ·
               复习 {fsrs.reps}次 · 忘记 {fsrs.lapses}次 · 预计记住{" "}
               {(fsrs.retrievability * 100).toFixed(0)}%

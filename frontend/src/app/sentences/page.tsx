@@ -57,19 +57,19 @@ function isWithinWeek(iso: string): boolean {
 function GradeBadge({ grade }: { grade: number | null }) {
   if (grade === 2)
     return (
-      <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700 dark:bg-green-500/15 dark:text-green-400">
+      <span className="rounded-full border border-green-600/25 px-2 py-0.5 text-xs font-medium text-green-700 dark:border-green-400/25 dark:text-green-400">
         完美
       </span>
     );
   if (grade === 1)
     return (
-      <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-500/15 dark:text-blue-400">
+      <span className="rounded-full border border-primary/30 px-2 py-0.5 text-xs font-medium text-primary">
         合格
       </span>
     );
   if (grade === 0)
     return (
-      <span className="rounded-full bg-orange-100 px-2 py-0.5 text-xs font-medium text-orange-700 dark:bg-orange-500/15 dark:text-orange-400">
+      <span className="rounded-full border border-red-600/25 px-2 py-0.5 text-xs font-medium text-red-600 dark:border-red-400/25 dark:text-red-400">
         有误
       </span>
     );
@@ -184,7 +184,7 @@ export default function SentencesPage() {
           className="w-full"
         >
           <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <div className="flex size-10 items-center justify-center rounded-md bg-primary/10 text-primary">
               <PenLine className="size-5" />
             </div>
             <div>
@@ -195,24 +195,20 @@ export default function SentencesPage() {
             </div>
           </div>
 
-          {/* 统计条 */}
-          <div className="mt-5 grid grid-cols-3 gap-3">
-            <div className="rounded-xl bg-muted/60 px-4 py-3">
-              <p className="text-xs text-muted-foreground">累计</p>
-              <p className="text-2xl font-bold tracking-tight">{stats.total}</p>
-            </div>
-            <div className="rounded-xl bg-green-500/10 px-4 py-3">
-              <p className="text-xs text-muted-foreground">完美</p>
-              <p className="text-2xl font-bold tracking-tight text-green-600 dark:text-green-400">
-                {stats.perfect}
-              </p>
-            </div>
-            <div className="rounded-xl bg-sky-500/10 px-4 py-3">
-              <p className="text-xs text-muted-foreground">本周</p>
-              <p className="text-2xl font-bold tracking-tight text-sky-600 dark:text-sky-400">
-                {stats.week}
-              </p>
-            </div>
+          {/* 统计条：细线分隔，衬线数字 */}
+          <div className="mt-5 grid grid-cols-3 border-y">
+            {[
+              { label: "累计", value: stats.total },
+              { label: "完美", value: stats.perfect },
+              { label: "本周", value: stats.week },
+            ].map((s, i) => (
+              <div key={s.label} className={`py-3 pr-3 ${i > 0 ? "border-l pl-4" : ""}`}>
+                <p className="text-xs text-muted-foreground">{s.label}</p>
+                <p className="mt-0.5 font-display text-2xl font-medium tracking-tight">
+                  {s.value}
+                </p>
+              </div>
+            ))}
           </div>
 
           {/* 过滤器 */}
@@ -224,7 +220,7 @@ export default function SentencesPage() {
                   e.target.value === "all" ? "all" : Number(e.target.value)
                 )
               }
-              className="rounded-xl border bg-background px-3 py-2 text-sm outline-none transition-colors focus-visible:border-ring"
+              className="rounded-md border bg-background px-3 py-2 text-sm outline-none transition-colors focus-visible:border-ring"
             >
               <option value="all">全部词书</option>
               {(wordbooks ?? []).map((b) => (
@@ -258,7 +254,7 @@ export default function SentencesPage() {
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="搜索单词…"
                 autoComplete="off"
-                className="w-full rounded-xl border bg-background py-2 pl-9 pr-3 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring"
+                className="w-full rounded-md border bg-background py-2 pl-9 pr-3 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring"
               />
             </div>
           </div>
@@ -281,7 +277,7 @@ export default function SentencesPage() {
                 </button>
               </div>
             ) : items.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed bg-card/50 px-6 py-16 text-center">
+              <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed bg-card/50 px-6 py-16 text-center">
                 <PenLine className="size-8 text-muted-foreground" />
                 <p className="font-semibold">还没有造句记录</p>
                 <p className="text-sm text-muted-foreground">
@@ -305,7 +301,7 @@ export default function SentencesPage() {
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, height: 0, marginBottom: 0 }}
                       transition={{ duration: 0.2, ease: "easeOut" }}
-                      className="rounded-2xl border bg-card p-4 shadow-sm"
+                      className="rounded-lg border bg-card p-4"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
