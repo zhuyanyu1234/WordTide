@@ -109,25 +109,48 @@ wordtide/
 ### 4.1 ER 关系
 
 ```text
+users (P2 注册账号；id=1 预留游客，游客不入本表)
+   │ user_id（cards / review_logs / sentences / settings / wordbooks 自建书均按用户隔离）
+   ▼
 wordbooks 1 ──── n words 1 ──── 1 cards 1 ──── n review_logs
                     │                              │
-                    └──── n sentences          settings (单行/键值)
-pending_words (释义待补全队列)
+                    └──── n sentences          settings (每用户一行)
+pending_words (释义待补全队列，词级共享)
 ecdict (静态词典表，无外键)
+app_state (系统级 KV：游客每日重置游标等，与用户无关)
 ```
 
 ### 4.2 表结构（DDL）
 
 ```sql
+-- 注册用户（P2 账号体系；user_id=1 保留给游客，游客不入本表）
+CREATE TABLE users (
+    id                   BIGSERIAL PRIMARY KEY,     -- 序列从 2 起（1 留给游客）
+    email                TEXT NOT NULL UNIQUE,
+    password_hash        TEXT NOT NULL,             -- bcrypt
+    nickname             TEXT,
+    is_verified          BOOLEAN NOT NULL DEFAULT FALSE,
+    verify_token         TEXT,                      -- 邮箱验证 token（一次性消费）
+    verify_token_expires TIMESTAMPTZ,
+    reset_token          TEXT,                      -- 密码重置 token（一次性消费）
+    reset_token_expires  TIMESTAMPTZ,
+    created_at           TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- 系统级 KV（与用户无关）：guest_reset_date=游客数据最近一次每日重置日期等
+CREATE TABLE app_state (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
 -- 词书
 CREATE TABLE wordbooks (
     id          BIGSERIAL PRIMARY KEY,
-    user_id     BIGINT NOT NULL DEFAULT 1,          -- 一期固定 1，P2 接账号
+    user_id     BIGINT NOT NULL DEFAULT 1,          -- 内置书共享（归 1）；自建书归创建者
     name        TEXT NOT NULL,
     is_builtin  BOOLEAN NOT NULL DEFAULT FALSE,     -- 内置词书（不可删/改名）
-    is_current  BOOLEAN NOT NULL DEFAULT FALSE,     -- 当前词书（单用户单选）
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
-);
+);                                                  -- "当前词书"P2 起迁至 settings.current_book_id（按用户隔离）
 
 -- 单词
 CREATE TABLE words (
@@ -147,11 +170,11 @@ CREATE TABLE words (
 );
 CREATE INDEX idx_words_book_pos ON words(wordbook_id, position);
 
--- FSRS 卡片（每词一卡，与 py-fsrs Card 字段一一对应）
+-- FSRS 卡片（每用户每词一卡，与 py-fsrs Card 字段一一对应）
 CREATE TABLE cards (
     id              BIGSERIAL PRIMARY KEY,
     user_id         BIGINT NOT NULL DEFAULT 1,
-    word_id         BIGINT NOT NULL UNIQUE REFERENCES words(id) ON DELETE CASCADE,
+    word_id         BIGINT NOT NULL REFERENCES words(id) ON DELETE CASCADE,
     state           SMALLINT NOT NULL DEFAULT 0,     -- 0=New 1=Learning 2=Review 3=Relearning
     due             TIMESTAMPTZ NOT NULL DEFAULT now(),
     stability       REAL NOT NULL DEFAULT 0,
@@ -161,17 +184,19 @@ CREATE TABLE cards (
     reps            INT NOT NULL DEFAULT 0,
     lapses          INT NOT NULL DEFAULT 0,
     last_review     TIMESTAMPTZ,
-    suspended       BOOLEAN NOT NULL DEFAULT FALSE   -- "已经认识"极简词可挂起
+    suspended       BOOLEAN NOT NULL DEFAULT FALSE,  -- "已经认识"极简词可挂起
+    UNIQUE (user_id, word_id)                        -- P2：同一词每人一张卡（原 word_id 单列唯一已改）
 );
 CREATE INDEX idx_cards_due ON cards(user_id, due)
     WHERE suspended = FALSE;
 
--- 复习日志（只增不删，二期可喂 FSRS 优化器）
+-- 复习日志（只增不删，二期可喂 FSRS 优化器；P2 起按 user_id 隔离核算）
 CREATE TABLE review_logs (
     id                BIGSERIAL PRIMARY KEY,
+    user_id           BIGINT NOT NULL DEFAULT 1,     -- P2：统计/隔离按用户
     card_id           BIGINT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
     rating            SMALLINT NOT NULL,             -- 1=Again 2=Hard 3=Good 4=Easy
-    mode              SMALLINT NOT NULL DEFAULT 0,   -- 0=刷卡流 1=拼写
+    mode              SMALLINT NOT NULL DEFAULT 0,   -- 0=刷卡流 1=拼写测试写回 2=刷卡流内推送拼写
     review_datetime   TIMESTAMPTZ NOT NULL,
     scheduled_datetime TIMESTAMPTZ,                  -- 评分时的 due 快照
     elapsed_days      INT NOT NULL DEFAULT 0
@@ -200,13 +225,14 @@ CREATE TABLE sentences (
 );
 CREATE INDEX idx_sentences_time ON sentences(user_id, created_at DESC);
 
--- 用户设置（键值，服务端持久化）
+-- 用户设置（每用户一行，服务端持久化）
 CREATE TABLE settings (
     user_id BIGINT PRIMARY KEY DEFAULT 1,
-    theme           TEXT NOT NULL DEFAULT 'system',  -- light | dark | system
-    sentence_mode   BOOLEAN NOT NULL DEFAULT TRUE,   -- 造句模式
-    push_spell      BOOLEAN NOT NULL DEFAULT FALSE,  -- 推送拼写
-    show_phonetic   BOOLEAN NOT NULL DEFAULT TRUE     -- 显示音标
+    theme           TEXT NOT NULL DEFAULT 'system',   -- light | dark | system
+    sentence_mode   BOOLEAN NOT NULL DEFAULT TRUE,    -- 造句模式
+    push_spell      BOOLEAN NOT NULL DEFAULT FALSE,   -- 推送拼写
+    show_phonetic   BOOLEAN NOT NULL DEFAULT TRUE,    -- 显示音标
+    current_book_id BIGINT                            -- 当前词书（P2 起替代 wordbooks.is_current，按用户隔离）
 );
 
 -- ECDICT 静态词典表（脚本一次性导入）
@@ -391,8 +417,18 @@ class LLMClient:
 
 Base: `http://localhost:8000`，全部 JSON；FastAPI 自动生成 `/docs`（Swagger）。
 
+> **鉴权（P2）**：登录用户经 httpOnly Cookie 携 JWT（30 天）；无有效会话自动降级为游客（user_id=1：数据每日重置、禁导入词书、造句全局 20 次/日配额）。全部业务端点按请求者 user_id 隔离（内置词书共享、自建书私有）。SMTP 未配置时 `register`/`forgot` 返回 503 并附明确文案。
+
 | Method | Path | 说明 |
 |--------|------|------|
+| POST | `/api/auth/register` | 注册 `{email, password}` → 发验证邮件（SMTP 未配置 503；已验证邮箱重复注册 409） |
+| POST | `/api/auth/verify` | 邮箱验证激活 `{token}`（token 一次性消费，过期 400） |
+| POST | `/api/auth/login` | 登录 → 下发 Cookie（未验证 403 / 密码错 401 分文案） |
+| POST | `/api/auth/logout` | 登出（清 Cookie） |
+| GET | `/api/auth/me` | 当前身份 `{is_guest, email, nickname}` |
+| POST | `/api/auth/password` | 改密 `{old_password, new_password}`（需登录） |
+| POST | `/api/auth/forgot` | 找回密码发信（防枚举：无论邮箱是否存在都回 200；SMTP 未配置 503） |
+| POST | `/api/auth/reset` | 用邮件 token 重置密码 `{token, new_password}` |
 | GET | `/api/wordbooks` | 词书列表（含词数/已学/待补全统计，内置书带标记） |
 | POST | `/api/wordbooks` | 创建空词书（重命名复用 PATCH） |
 | PATCH | `/api/wordbooks/{id}` | 重命名 / 设为当前词书（内置书拒绝改名） |
@@ -401,10 +437,12 @@ Base: `http://localhost:8000`，全部 JSON；FastAPI 自动生成 `/docs`（Swa
 | POST | `/api/import` | 上传文件 → `{task_id}`（multipart） |
 | GET | `/api/import/{task_id}` | 任务进度 `{total, done, filled, pending}` |
 | GET | `/api/feed?book_id=&exclude_ids=&size=10` | 混排出队卡片批次 |
-| POST | `/api/review` | 评分 `{word_id, rating, mode}`（rating=1/2/3，两键两段式语义见 §5.2）→ 返回下一 Due 信息 |
+| POST | `/api/review` | 评分 `{card_id, rating, mode}`（rating=1/2/3，两键两段式语义见 §5.2；mode=0 刷卡 / 2 推送拼写）→ 返回下一 Due 信息 |
 | POST | `/api/spell/check` | `{word_id, answer}` → `{correct, expected}`（判分在后端，用 variants） |
 | GET | `/api/spell/session?book_id=&size=20` | 拼写出题批次（已学词优先） |
-| GET | `/api/stats/today` | 今日新学/复习/到期数/连续天数/进度 |
+| GET | `/api/stats/today` | 今日新学/复习/到期数/连续天数/进度（当日边界按服务器本地时区核算） |
+| GET | `/api/stats` | 学习总览：累计/成功/今日复习数、造句数与完美数（侧边栏数据源） |
+| GET | `/api/stats/recent?limit=20` | 最近学习的词列表（含评级、时间、是否已有造句） |
 | GET | `/api/browse?book_id=&cursor=` | 浏览模式分页（纯读） |
 | POST | `/api/sentences/evaluate` | 造句判句 `{word_id, sentence}` → `{grade, comment, translation}`（LLM 抽象层） |
 | GET | `/api/sentences` | 我的造句列表（筛选：词书/评级；搜索：单词） |
