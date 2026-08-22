@@ -62,8 +62,9 @@ async def get_stats(
         )
         or 0
     )
+    now_local = datetime.now().astimezone()
     today_start = datetime.combine(
-        datetime.now(timezone.utc).date(), time.min, tzinfo=timezone.utc
+        now_local.date(), time.min, tzinfo=now_local.tzinfo
     )
     today = (
         await session.scalar(

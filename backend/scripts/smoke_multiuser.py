@@ -176,7 +176,10 @@ async def main() -> None:
             r.text,
         )
 
-        # 用真实流程验证隔离：用户复习一张卡 → 用户统计 +1，游客保持不变
+        # 用真实流程验证隔离：用户复习一张卡 → 用户统计 +1，游客计数不变。
+        # 游客基线取"复习前"快照做前后对比——游客当天已有学习数据时断言依然成立。
+        async with httpx.AsyncClient() as g:
+            guest_before = (await g.get(f"{API}/api/stats")).json()["total_reviews"]
         r = await user.get(f"{API}/api/feed", params={"book_id": current["id"]})
         feed = r.json()
         check(
@@ -192,12 +195,12 @@ async def main() -> None:
         check("用户复习一张卡", r.status_code == 200, r.text)
 
         async with httpx.AsyncClient() as g:
-            g_stats = (await g.get(f"{API}/api/stats")).json()
+            guest_after = (await g.get(f"{API}/api/stats")).json()["total_reviews"]
         u_stats = (await user.get(f"{API}/api/stats")).json()
         check(
             "复习记录按用户隔离",
-            u_stats["total_reviews"] == 1 and g_stats["total_reviews"] == 0,
-            f"guest={g_stats['total_reviews']} user={u_stats['total_reviews']}",
+            u_stats["total_reviews"] == 1 and guest_after == guest_before,
+            f"guest {guest_before}→{guest_after} user={u_stats['total_reviews']}",
         )
 
         # 用户间隔离：换个客户端（游客态）不能复习该用户的卡

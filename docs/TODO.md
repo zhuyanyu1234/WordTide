@@ -10,30 +10,30 @@
 ## W1 · 地基：工程脚手架 + 数据库 + ECDICT（第 1 个周末）
 
 ### 环境
-- [ ] 安装/验证：Docker Desktop、Node 20 + pnpm、uv（Python 3.12）
-- [ ] `docker compose up -d` 起 PostgreSQL 16，pgAdmin 可连
-- [ ] ⚠️ 风险预留：Docker 起不来 → 改装本机 PG 16（不推进到下一步直到 DB 可用）
+- [x] 安装/验证：Docker Desktop、Node 20 + pnpm、uv（Python 3.12）
+- [x] `docker compose up -d` 起 PostgreSQL 16，pgAdmin 可连
+- [x] ⚠️ 风险预留：Docker 起不来 → 改装本机 PG 16（不推进到下一步直到 DB 可用）
 
 ### 工程
-- [ ] 建仓：`wordtide/` 目录结构（backend / frontend / docs）
-- [ ] backend：`uv init`，依赖 fastapi uvicorn sqlalchemy asyncpg alembic pydantic fsrs chardet python-multipart openai httpx
-- [ ] frontend：`pnpm create next-app`（TS + Tailwind + App Router），装 shadcn/ui、framer-motion、next-themes、@tanstack/react-query、ky
-- [ ] `Makefile`：db / api / web / dev / seed 五命令可用
-- [ ] FastAPI `/healthz` 返回 ok；Next.js 首页可访问；CORS 配置 3000 端口
+- [x] 建仓：`wordtide/` 目录结构（backend / frontend / docs）
+- [x] backend：`uv init`，依赖 fastapi uvicorn sqlalchemy asyncpg alembic pydantic fsrs chardet python-multipart openai httpx
+- [x] frontend：`pnpm create next-app`（TS + Tailwind + App Router），装 shadcn/ui、framer-motion、next-themes、@tanstack/react-query、ky
+- [x] `Makefile`：db / api / web / dev / seed 五命令可用
+- [x] FastAPI `/healthz` 返回 ok；Next.js 首页可访问；CORS 配置 3000 端口
 
 ### 数据层
-- [ ] Alembic 初始化，建表：wordbooks / words / cards / review_logs / pending_words / sentences / settings / ecdict（DDL 见技术文档 §4.2）
-- [ ] `scripts/download_ecdict.py` 下载 ecdict CSV（磁盘紧先用 mini 版）
-- [ ] `scripts/import_ecdict.py` 批量导入 ecdict 表，抽查 `SELECT` resilient/abandon 有释义有音标
+- [x] Alembic 初始化，建表：wordbooks / words / cards / review_logs / pending_words / sentences / settings / ecdict（DDL 见技术文档 §4.2）
+- [x] `scripts/download_ecdict.py` 下载 ecdict CSV（磁盘紧先用 mini 版）
+- [x] `scripts/import_ecdict.py` 批量导入 ecdict 表，抽查 `SELECT` resilient/abandon 有释义有音标
 
 ### 算法预研（为 W3 铺路）
-- [ ] 后端跑通 py-fsrs 最小示例：`Scheduler().review_card(Card(), Rating.Good, now)`，打印新 due/stability，确认 6.x API
-- [ ] 用 py-fsrs 验证三档映射的间隔数量级（Again 分钟级 / Hard 略短 / Good 天级）
+- [x] 后端跑通 py-fsrs 最小示例：`Scheduler().review_card(Card(), Rating.Good, now)`，打印新 due/stability，确认 6.x API
+- [x] 用 py-fsrs 验证三档映射的间隔数量级（Again 分钟级 / Hard 略短 / Good 天级）
 
 **W1 验收清单**
-- [ ] `make dev` 一条命令起前后端，互 ping 通
-- [ ] ecdict 表行数 > 300 万（mini 版）或 > 700 万（全量）
-- [ ] alembic 迁移可重放（downgrade → upgrade）
+- [x] `make dev` 一条命令起前后端，互 ping 通
+- [x] ecdict 表行数 > 300 万（mini 版）或 > 700 万（全量）（2026-08-21 实测 3,402,564 行）
+- [ ] alembic 迁移可重放（downgrade → upgrade）（未演练：downgrade 会清生产数据，需在副本库验证）
 
 ---
 
@@ -75,29 +75,34 @@
 ## W3 · 核心闭环：无限刷卡流 + 两键两段式 + FSRS 调度（第 3 个周末）★ 关键周末
 
 ### backend
-- [ ] `feed.py` 混排出队：到期优先（due 升序）+ 新词按词书顺序兜底 + exclude_ids 去重
-- [ ] `GET /api/feed`（卡片批次 + queue_info）
-- [ ] `POST /api/review`：py-fsrs 评分 → 写回 cards + review_logs（含 mode）
+- [x] `feed.py` 混排出队：到期优先（due 升序）+ 新词按词书顺序兜底 + exclude_ids 去重
+- [x] `GET /api/feed`（卡片批次 + queue_info）
+- [x] `POST /api/review`：py-fsrs 评分 → 写回 cards + review_logs（含 mode）
   - rating 映射：认识=Good(3) / 回忆模糊=Hard(2) / 继续=Again(1)；Easy(4) 数据层支持、UI 不暴露
   - 新词与复习卡同流程（两键天然覆盖自评语义，删掉独立 first_seen 分支）
-- [ ] 词书刷尽兜底：返回最早到期未来卡，标记 `early_review: true`
-- [ ] `scheduler.get_card_retrievability` 接入 FSRS 状态行数据
+- [x] 词书刷尽兜底：返回最早到期未来卡，标记 `early_review: true`
+- [x] `scheduler.get_card_retrievability` 接入 FSRS 状态行数据
 
 ### 前端
-- [ ] `/study` 单卡流布局：正面（超大单词+音标）→ 两键 `认识 (E)` / `不认识 (W)`
-- [ ] 不认识 → 翻转答案面（词性分组释义 + 例句 + FSRS 状态行）→ 两键 `回忆模糊 (E)` / `继续 (空格)`
-- [ ] 认识 → 不翻面直接下一张（Good 评分）
-- [ ] Framer Motion 切卡动画 + TanStack Query prefetch 下一批
-- [ ] 键盘全局监听（输入态屏蔽）；`←` 只读回看上一张
-- [ ] 顶部会话进度：今日新学 / 今日复习 / 本会话
-- [ ] 断点续学：会话内 exclude_ids 本地持久（当日队列不重置）
+- [x] `/study` 单卡流布局：正面（超大单词+音标）→ 两键 `认识 (E)` / `不认识 (W)`
+- [x] 不认识 → 翻转答案面（词性分组释义 + 例句 + FSRS 状态行）→ 两键 `回忆模糊 (E)` / `继续 (空格)`
+- [x] 认识 → 翻面确认（2026-08-21 定稿，防自欺设计）：展示答案面后空格=Good(3) 确认记对 / W=误记遗漏改判 Again(1)，需求 §5.2 已同步修订
+- [x] Framer Motion 切卡动画 + TanStack Query prefetch 下一批
+- [x] 键盘全局监听（输入态屏蔽）；`←` 只读回看上一张
+- [x] 顶部会话进度：今日新学 / 今日复习 / 本会话
+- [x] 断点续学：会话内 exclude_ids 本地持久（当日队列不重置）
 
 **W3 验收清单（= 需求 F-FEED 全部 AC）**
 - [ ] 连刷 200 张无卡顿，评分→出卡体感 <100ms
-- [ ] 到期卡永远先于新词出；当日"继续"(Again) 的卡短间隔后回流
-- [ ] 三种评分路径（认识/回忆模糊/继续）抽 5 张用 py-fsrs 复算 due，与库中一致
+- [x] 到期卡永远先于新词出；当日"继续"(Again) 的卡短间隔后回流（2026-08-21 API 实测排序 + W6 走查 Again 10 分钟回流）
+- [x] 三种评分路径（认识/回忆模糊/继续）抽 5 张用 py-fsrs 复算 due，与库中一致（verify_fsrs_replay.py 重放全部日志序列，三路径 0 偏差）
 - [ ] 全键盘 50 张不碰鼠标
 - [ ] 中途退出重进，进度延续
+
+### W3 核验记录（2026-08-21 全项目体检）
+- 新增 `scripts/verify_fsrs_replay.py`（只读）：按 review_logs 完整重放每张卡的评分序列，py-fsrs 复算最终 due 与库中逐一比对——Again/Hard/Good 三条路径全部 0 偏差
+- 修复 feed.py ①层缺 `reps>0` 过滤：冷却过期新词(reps=0)曾因 due 更早逆序挤掉复习卡（违反"到期卡先于新词"），已修并经 API 实测（commit 5e9af2d）
+- 「认识」路径已定稿（2026-08-21 用户拍板）：保留翻面确认式；TODO 与需求 §5.2 均按现状修订。同日决策：拼写 AC「连错 3 次同轮重现」接受现状替代方案（强制重打+错词重练），不再实现
 
 ---
 
