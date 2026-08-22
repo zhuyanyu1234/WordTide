@@ -10,11 +10,13 @@ load_dotenv()
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.fsrs_auto_train import start_fsrs_optimizer_task
 from app.guest_reset import start_guest_reset_task
 from app.routers import (
     auth_routes,
     browse_routes,
     feed_routes,
+    fsrs_routes,
     import_routes,
     sentences_routes,
     settings_routes,
@@ -29,6 +31,7 @@ logging.basicConfig(level=logging.INFO)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     start_guest_reset_task()
+    start_fsrs_optimizer_task()
     yield
 
 
@@ -70,3 +73,4 @@ app.include_router(sentences_routes.router)
 app.include_router(stats_routes.router)
 app.include_router(browse_routes.router)
 app.include_router(spell_routes.router)
+app.include_router(fsrs_routes.router)

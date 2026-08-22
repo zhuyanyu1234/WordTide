@@ -192,6 +192,22 @@ class Setting(Base):
     current_book_id: Mapped[int | None] = mapped_column(BigInteger)
 
 
+class FsrsParams(Base):
+    """每用户的 FSRS 优化权重（后台任务用 review_logs 自动训练）。"""
+
+    __tablename__ = "fsrs_params"
+
+    user_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    parameters: Mapped[list] = mapped_column(JSON, nullable=False)  # 21 维
+    review_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    train_loss: Mapped[float | None] = mapped_column(nullable=True)
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="ok")  # ok/failed
+    message: Mapped[str | None] = mapped_column(Text)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
 class Ecdict(Base):
     __tablename__ = "ecdict"
     __table_args__ = (Index("idx_ecdict_word_lower", text("lower(word)")),)

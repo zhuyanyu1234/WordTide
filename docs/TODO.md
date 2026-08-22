@@ -255,7 +255,7 @@
 - [ ] 打卡热力图 + 30 天趋势图 + 完整数据报告
 - [ ] 部署上线（海外免费 Serverless 或国内轻量云）
 - [ ] 词书导出、单词编辑、批量操作
-- [ ] FSRS 参数优化（用 review_logs 喂 py-fsrs optimizer 训练个人权重）
+- [x] FSRS 参数优化（用 review_logs 喂 py-fsrs optimizer 训练个人权重）（2026-08-22 提前落地：后台任务自动训练 ≥400 条首次/每+1000 条重训，fsrs_params 表按用户生效，scripts/verify_fsrs_optimizer.py 8/8 验证）
 - [ ] 长按/双击手势映射 Rating.Easy（两键流的三档数据收集后再评估）
 
 ---

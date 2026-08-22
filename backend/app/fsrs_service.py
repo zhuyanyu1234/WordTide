@@ -1,10 +1,40 @@
-"""py-fsrs 6.x 封装 — FSRS 调度核心。"""
-from typing import TypedDict
-from fsrs import Scheduler, Card as FsrsCard, Rating, State
-from datetime import datetime, timezone
-from app.models import Card as DbCard
+"""py-fsrs 6.x 封装 — FSRS 调度核心。
 
-scheduler = Scheduler()
+多用户：每个用户可有独立优化权重（fsrs_params 表，由后台任务自动训练）。
+get_scheduler 按用户加载并缓存；无权重用户回落到默认参数。
+"""
+from typing import TypedDict
+
+from fsrs import Scheduler, Card as FsrsCard, Rating, State
+from sqlalchemy.ext.asyncio import AsyncSession
+from datetime import datetime, timezone
+
+from app.models import Card as DbCard, FsrsParams
+
+scheduler = Scheduler()  # 默认参数（未训练用户共用）
+
+# 每用户 Scheduler 进程内缓存；训练完成后由 invalidate_scheduler 失效
+_schedulers: dict[int, Scheduler] = {}
+
+
+def invalidate_scheduler(user_id: int) -> None:
+    _schedulers.pop(user_id, None)
+
+
+async def get_scheduler(session: AsyncSession, user_id: int) -> Scheduler:
+    cached = _schedulers.get(user_id)
+    if cached is not None:
+        return cached
+    row = await session.get(FsrsParams, user_id)
+    if row is not None and row.status == "ok" and row.parameters:
+        try:
+            sched = Scheduler(parameters=row.parameters)
+        except Exception:
+            sched = scheduler
+    else:
+        sched = scheduler
+    _schedulers[user_id] = sched
+    return sched
 
 
 class CardFields(TypedDict):
@@ -54,12 +84,13 @@ def db_card_to_fsrs(db_card: DbCard) -> FsrsCard:
 
 
 def review_card(
-    db_card: DbCard, rating: int, now: datetime | None = None
+    db_card: DbCard, rating: int, now: datetime | None = None, sched: Scheduler | None = None
 ) -> tuple[CardFields, LogFields]:
     """执行一次复习，返回 (new_card_fields_dict, review_log_dict)"""
+    sched = sched or scheduler
     now = now or datetime.now(timezone.utc)
     fsrs_card = db_card_to_fsrs(db_card)
-    new_fsrs_card, _review_log = scheduler.review_card(fsrs_card, Rating(rating), now)
+    new_fsrs_card, _review_log = sched.review_card(fsrs_card, Rating(rating), now)
     elapsed = (now - db_card.last_review).days if db_card.last_review else 0
     # Return dicts for writing back to DB
     # 注意：state/rating 为 IntEnum，asyncpg 严格类型检查，需 int() 转换
@@ -83,8 +114,16 @@ def review_card(
     }
 
 
-def get_retrievability(db_card: DbCard, now: datetime | None = None) -> float:
-    """计算卡片当前的记忆保持率 (0.0 ~ 1.0)"""
+def get_retrievability(
+    db_card: DbCard, now: datetime | None = None, sched: Scheduler | None = None
+) -> float:
+    """计算卡片当前的记忆保持率 (0.0 ~ 1.0)。
+
+    防御：reps>0 但 stability 未初始化（0）的异常卡直接返回 0，
+    避免 py-fsrs 内部除零把整个 feed 打挂。"""
+    if db_card.reps > 0 and (db_card.stability or 0) <= 0:
+        return 0.0
+    sched = sched or scheduler
     now = now or datetime.now(timezone.utc)
     fsrs_card = db_card_to_fsrs(db_card)
-    return scheduler.get_card_retrievability(fsrs_card, now)
+    return sched.get_card_retrievability(fsrs_card, now)

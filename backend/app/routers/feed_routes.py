@@ -9,7 +9,7 @@ from sqlalchemy.orm import selectinload
 
 from app.database import get_session
 from app.feed import next_cards
-from app.fsrs_service import review_card, get_retrievability
+from app.fsrs_service import get_scheduler, review_card, get_retrievability
 from app.models import Card, ReviewLog, Word
 from app.schemas import (
     FeedResponse,
@@ -51,9 +51,10 @@ async def get_feed(
 ):
     await get_visible_book(session, book_id, requester.user_id)
     uid = requester.user_id
+    sched = await get_scheduler(session, uid)
     exclude = {int(x) for x in exclude_ids.split(",") if x.strip().isdigit()} if exclude_ids else set()
     cards, early_ids = await next_cards(
-        session, book_id, limit=size, exclude_ids=exclude, user_id=uid
+        session, book_id, limit=size, exclude_ids=exclude, user_id=uid, sched=sched
     )
 
     # 推送拼写：开启且该卡上次评 Again（困难词回流）→ 以拼写题形式出
@@ -97,7 +98,7 @@ async def get_feed(
     feed_cards: list[FeedCardOut] = []
     for c in cards:
         w = c.word
-        retrievability = get_retrievability(c) if c.reps > 0 else 0.0
+        retrievability = get_retrievability(c, sched=sched) if c.reps > 0 else 0.0
         feed_cards.append(FeedCardOut(
             card_id=c.id,
             word_id=w.id,
@@ -145,8 +146,9 @@ async def post_review(
     if not card:
         raise HTTPException(404, "Card not found")
 
-    # FSRS review
-    new_fields, log_fields = review_card(card, req.rating)
+    # FSRS review（用该用户的个人权重，未训练则默认参数）
+    sched = await get_scheduler(session, requester.user_id)
+    new_fields, log_fields = review_card(card, req.rating, sched=sched)
 
     # Write back card
     for k, v in new_fields.items():

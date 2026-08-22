@@ -12,6 +12,7 @@
 """
 from datetime import datetime, timedelta, timezone
 
+from fsrs import Scheduler
 from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -29,6 +30,7 @@ async def next_cards(
     limit: int = 10,
     exclude_ids: set[int] | None = None,
     user_id: int = 1,
+    sched: Scheduler | None = None,
 ) -> tuple[list[Card], set[int]]:
     """三层无缝降级出队，永不返回空批（词书有词时）。
 
@@ -136,7 +138,7 @@ async def next_cards(
         if current_ids:
             q3 = q3.where(Card.id.notin_(current_ids))
         future_cards = list((await session.scalars(q3)).all())
-        future_cards.sort(key=lambda c: get_retrievability(c, now))
+        future_cards.sort(key=lambda c: get_retrievability(c, now, sched))
         picked = future_cards[:need]
         early_ids = {c.id for c in picked}
         cards.extend(picked)

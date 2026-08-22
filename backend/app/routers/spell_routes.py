@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.database import get_session
-from app.fsrs_service import review_card
+from app.fsrs_service import get_scheduler, review_card
 from app.models import Card, Ecdict, ReviewLog, Word
 from app.schemas import (
     SpellCheckRequest,
@@ -170,7 +170,8 @@ async def spell_check(
         )
         if card is not None:
             rating = 3 if correct else 1
-            new_fields, log_fields = review_card(card, rating)
+            sched = await get_scheduler(session, requester.user_id)
+            new_fields, log_fields = review_card(card, rating, sched=sched)
             for k, v in new_fields.items():
                 setattr(card, k, v)
             await session.flush()

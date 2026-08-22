@@ -3,7 +3,7 @@ name = "backend"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.12,<3.13"
 dependencies = [
     "aiosmtplib>=5.1.2",
     "alembic>=1.19.1",
@@ -11,7 +11,7 @@ dependencies = [
     "bcrypt>=5.0.0",
     "chardet>=7.6.0",
     "fastapi>=0.141.1",
-    "fsrs>=6.3.2",
+    "fsrs[optimizer]>=6.3.2",
     "httpx>=0.28.1",
     "openai>=3.2.0",
     "pydantic>=2.13.4",
@@ -19,9 +19,14 @@ dependencies = [
     "python-dotenv>=1.2.3",
     "python-multipart>=0.0.32",
     "sqlalchemy>=2.0.52",
+    "torch==2.6.0+cpu",
     "uvicorn>=0.52.3",
 ]
 
 [build-system]
 requires = ["uv_build>=0.12.5,<0.13.0"]
 build-backend = "uv_build"
+
+# torch 用阿里云镜像的 CPU 轮子（download.pytorch.org 在当前网络过慢；CPU 版避免数 GB CUDA 依赖）
+[tool.uv.sources]
+torch = { url = "https://mirrors.aliyun.com/pytorch-wheels/cpu/torch-2.6.0%2Bcpu-cp312-cp312-linux_x86_64.whl" }
