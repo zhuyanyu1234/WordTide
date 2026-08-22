@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.constants import MAX_USER_WORDBOOKS
 from app.database import get_session
 from app.models import PendingWord, Setting, Word, Wordbook
 from app.schemas import (
@@ -98,6 +99,19 @@ async def create_wordbook(
     session: AsyncSession = Depends(get_session),
 ):
     """创建空词书（归属当前用户；游客 user_id=1，导入内容会被每日重置）。"""
+    own_count = (
+        await session.scalar(
+            select(func.count(Wordbook.id)).where(
+                Wordbook.user_id == requester.user_id,
+                Wordbook.is_builtin.is_(False),
+            )
+        )
+        or 0
+    )
+    if own_count >= MAX_USER_WORDBOOKS:
+        raise HTTPException(
+            status_code=409, detail=f"自建词书最多 {MAX_USER_WORDBOOKS} 本，请先删除不再使用的词书"
+        )
     wb = Wordbook(user_id=requester.user_id, name=body.name)
     session.add(wb)
     await session.commit()

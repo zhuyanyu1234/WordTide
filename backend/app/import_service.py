@@ -184,6 +184,7 @@ def parse_file(filename: str, raw: bytes) -> list[dict]:
 async def run_import(
     session_factory,
     task_id: str,
+    user_id: int,
     wordbook_id: int,
     entries: list[dict],
 ) -> None:
@@ -238,9 +239,9 @@ async def run_import(
 
                 await session.flush()  # 获取 word.id
 
-                # 为每个 word 创建空卡片
+                # 为每个 word 创建空卡片（归属导入者，而非默认的游客）
                 for word in words_to_add:
-                    card = Card(word_id=word.id)
+                    card = Card(word_id=word.id, user_id=user_id)
                     session.add(card)
 
                 await session.commit()
@@ -304,5 +305,7 @@ def start_import(
         _tasks[task_id].error = f"单文件最多 {MAX_WORDS_PER_IMPORT} 词，当前 {len(entries)} 词"
         return task_id
 
-    asyncio.create_task(run_import(session_factory, task_id, wordbook_id, entries))
+    asyncio.create_task(
+        run_import(session_factory, task_id, user_id, wordbook_id, entries)
+    )
     return task_id

@@ -14,7 +14,7 @@ from datetime import datetime, time
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.constants import GUEST_SENTENCE_DAILY_LIMIT
@@ -43,6 +43,9 @@ _AUX_VERBS = frozenset(
 _VERB_POS = re.compile(r"(?:^|/)v:(\d+)")
 _VERB_LINE = re.compile(r"(?m)^\s*(?:v|vt|vi|aux)\.")
 _LEMMA = re.compile(r"(?:^|/)0:([a-zA-Z']+)")
+
+# 游客配额检查的 advisory lock key（任意常数，仅用于串行化配额路径）
+_GUEST_QUOTA_LOCK_KEY = 94101
 
 
 async def _is_verb(session: AsyncSession, token: str, depth: int = 0) -> bool:
@@ -142,8 +145,14 @@ async def evaluate(
         }
     else:
         if llm_available():
-            # 游客全局每日配额：只限真实 LLM 调用（本地降级不花钱不限次）
+            # 游客全局每日配额：只限真实 LLM 调用（本地降级不花钱不限次）。
+            # advisory xact lock 串行化「计数→调用→落库」，防并发请求绕过配额；
+            # 持锁到本路由 commit（游客路径低频，可接受）
             if requester.is_guest:
+                await session.execute(
+                    text("SELECT pg_advisory_xact_lock(:k)"),
+                    {"k": _GUEST_QUOTA_LOCK_KEY},
+                )
                 used = await _guest_llm_used_today(session)
                 if used >= GUEST_SENTENCE_DAILY_LIMIT:
                     raise HTTPException(

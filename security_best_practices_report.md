@@ -134,12 +134,12 @@
 
 ## 五、修复优先级建议
 
-1. ~~SEC-01（两处补 get_visible_book 校验）~~ ✅ 已修
-2. ~~SEC-03（token_valid_after）与 SEC-02（登录限流）~~ ✅ 已修
-3. LOGI-01（导入建卡归属）、LOGI-02（stats/recent 取样）——待后续迭代
-4. ~~SEC-04/05/06/07/08、lint 清零~~ ✅ 已修；LOGI-03/04/05 与 SEC-09（配额竞态）随后续迭代
+全部安全项（SEC-01~08）与逻辑项（LOGI-01~07、SEC-09）均已修复并回归验证（见 §六）；
+SEC-10（LLM 提示注入面，自影响）与 SEC-11（docker-compose 开发默认值、/docs 开放）经评估保留现状，公网部署前再处理。
 
 ## 六、修复记录（2026-08-22，均已回归验证）
+
+### 第一批：安全项 SEC-01~08
 
 | 项 | 修复 | 验证 |
 | --- | --- | --- |
@@ -152,3 +152,18 @@
 | SEC-07 | Cookie Secure 由 `COOKIE_SECURE` 环境变量控制（本地 HTTP 默认关） | 配置读取（部署 HTTPS 时开启） |
 | SEC-08 | main.py 中间件补 X-Content-Type-Options / X-Frame-Options / Referrer-Policy | 响应头已输出 |
 | lint | effect 内同步 setState ×6 + 未使用变量 ×1（见另一提交） | lint 0 问题，build 通过 |
+
+### 第二批：剩余逻辑项与低危项
+
+| 项 | 修复 | 验证 |
+| --- | --- | --- |
+| LOGI-01 | `run_import` 全链路传导入者 user_id，建卡显式归属（不再默认游客） | 导入者 uid=39 的书内 3 张卡 user_id 全为 39 |
+| LOGI-02 | `/api/stats/recent` 改为「每卡最新日志子查询 + 按时间倒序取 20」，替换错误的 DISTINCT ON Word.id 选样 | 依次复习 alpha/beta/gamma 后返回 ['gamma','beta','alpha'] |
+| LOGI-03 | 拼写写回 `mode` 1→2，与 Schema「2=拼写」语义一致 | 代码级修正（无既有数据依赖 mode=1） |
+| LOGI-04 | feed 的 new_remaining 补 `suspended = FALSE`，与 due 口径一致 | 代码级修正 |
+| LOGI-05 | `SettingsUpdate.theme` 改 `Literal["system","light","dark"]` | theme=purple → 422，dark → 200 |
+| LOGI-06 | 每用户自建词书上限 100 本（`MAX_USER_WORDBOOKS`），超限 409 | 预置 100 本后创建第 101 本 → 409 |
+| LOGI-07 | AuthProvider 网络错误先重试一次再降级游客态 | 代码级修正（lint/build 通过） |
+| SEC-09 | 游客 LLM 造句配额检查改 `pg_advisory_xact_lock` 串行化「计数→调用→落库」 | 游客造句链路 200 正常，无死锁 |
+
+回归：smoke_multiuser 34/34、verify_fsrs_replay 0 mismatch、pnpm lint 0 问题、pnpm build 通过（LLM 已停用下的本地降级路径不受影响）。

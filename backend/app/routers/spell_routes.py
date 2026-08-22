@@ -178,7 +178,7 @@ async def spell_check(
                 card_id=card.id,
                 user_id=requester.user_id,
                 rating=rating,
-                mode=1,
+                mode=2,  # 2=拼写（与 ReviewRequest.mode 语义一致）
                 **log_fields,
             )
             session.add(review_log)

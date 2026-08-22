@@ -159,7 +159,8 @@ class SettingsOut(BaseModel):
 
 
 class SettingsUpdate(BaseModel):
-    theme: str | None = None
+    # 与前端 THEME_OPTIONS（浅色/深色/跟随系统）一致，拒绝任意字符串入库
+    theme: Literal["system", "light", "dark"] | None = None
     sentence_mode: bool | None = None
     push_spell: bool | None = None
     show_phonetic: bool | None = None

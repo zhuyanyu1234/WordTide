@@ -23,7 +23,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       setMe(await authApi.me());
     } catch {
-      setMe({ is_guest: true, email: null, nickname: null });
+      // 瞬时网络错误重试一次，仍失败才按游客降级（避免后端抖动误显示游客态）
+      try {
+        await new Promise((r) => setTimeout(r, 800));
+        setMe(await authApi.me());
+      } catch {
+        setMe({ is_guest: true, email: null, nickname: null });
+      }
     } finally {
       setLoading(false);
     }

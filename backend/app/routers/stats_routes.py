@@ -247,14 +247,30 @@ async def get_recent(
     session: AsyncSession = Depends(get_session),
 ):
     uid = requester.user_id
+    # 每张卡（=每词，cards 按 (user_id, word_id) 唯一）取最新一条日志，
+    # 再按日志时间倒序取前 20——即"最近学过的词"。DISTINCT ON + ORDER BY Word.id
+    # 会退化成"Word.id 最小的 20 个词"，选样就是错的，重排救不回来。
+    latest_per_card = (
+        select(
+            ReviewLog.card_id.label("card_id"),
+            func.max(ReviewLog.review_datetime).label("last_at"),
+        )
+        .where(ReviewLog.user_id == uid)
+        .group_by(ReviewLog.card_id)
+        .subquery()
+    )
     rows = (
         await session.execute(
             select(ReviewLog.rating, ReviewLog.review_datetime, Word.headword, Word.id)
+            .join(
+                latest_per_card,
+                (ReviewLog.card_id == latest_per_card.c.card_id)
+                & (ReviewLog.review_datetime == latest_per_card.c.last_at),
+            )
             .join(Card, ReviewLog.card_id == Card.id)
             .join(Word, Card.word_id == Word.id)
             .where(ReviewLog.user_id == uid)
-            .distinct(Word.id)
-            .order_by(Word.id, ReviewLog.review_datetime.desc())
+            .order_by(ReviewLog.review_datetime.desc())
             .limit(RECENT_LIMIT)
         )
     ).all()
@@ -272,7 +288,7 @@ async def get_recent(
         ).scalars().all()
         sentenced = set(sids)
 
-    # DISTINCT ON 保证词唯一，但排序按 Word.id 而非时间；按最近学习时间重排
+    # SQL 已按最近学习时间倒序返回，直接组装
     items = [
         RecentItem(
             headword=r[2],
@@ -282,5 +298,4 @@ async def get_recent(
         )
         for r in rows
     ]
-    items.sort(key=lambda i: i.created_at, reverse=True)
     return RecentOut(items=items)

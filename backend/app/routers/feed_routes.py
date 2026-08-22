@@ -80,7 +80,12 @@ async def get_feed(
     new_count = await session.scalar(
         select(func.count()).select_from(Card)
         .join(Word, Card.word_id == Word.id)
-        .where(Word.wordbook_id == book_id, Card.user_id == uid, Card.state == 0)
+        .where(
+            Word.wordbook_id == book_id,
+            Card.user_id == uid,
+            Card.state == 0,
+            Card.suspended.is_(False),
+        )
     )
     # 懒建卡：尚无卡片的词也属于"新词"库存（按用户匹配）
     no_card_count = await session.scalar(
