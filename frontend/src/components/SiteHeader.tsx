@@ -58,6 +58,12 @@ export function SiteHeader() {
             >
               造句
             </Link>
+            <Link
+              href="/insights"
+              className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+            >
+              数据
+            </Link>
           </div>
           <div className="ml-auto flex items-center gap-3">
             {loading ? null : loggedIn ? (

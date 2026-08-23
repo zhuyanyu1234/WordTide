@@ -299,3 +299,132 @@ async def get_recent(
         for r in rows
     ]
     return RecentOut(items=items)
+
+
+# ── 数据洞察（F-INSIGHTS）：热力图 / 30天趋势 / 思考时长 / 困难词 ──
+
+
+class HeatmapPoint(BaseModel):
+    date: date
+    count: int
+
+
+class TrendPoint(BaseModel):
+    date: date
+    reviews: int
+    new_words: int
+
+
+class DurationStats(BaseModel):
+    d30_avg_ms: int | None = None
+    d30_median_ms: int | None = None
+    samples: int = 0
+
+
+class HardWordItem(BaseModel):
+    headword: str
+    lapses: int
+    reps: int
+
+
+class InsightsOut(BaseModel):
+    heatmap: list[HeatmapPoint]  # 近一年每日复习量
+    trend: list[TrendPoint]  # 近 30 天（前端补零）
+    duration: DurationStats
+    hard_words: list[HardWordItem]
+
+
+@router.get("/insights", response_model=InsightsOut)
+async def get_insights(
+    requester: Annotated[Requester, Depends(get_requester)],
+    session: AsyncSession = Depends(get_session),
+):
+    uid = requester.user_id
+    now_local = datetime.now().astimezone()
+    tz_offset = now_local.utcoffset() or timedelta(0)
+    today_start = datetime.combine(now_local.date(), time.min, tzinfo=now_local.tzinfo)
+    local_date = cast(ReviewLog.review_datetime + tz_offset, Date)
+
+    # 热力图：近一年每日复习量（一个查询同时喂 30 天趋势的复习数）
+    since_year = today_start - timedelta(days=371)
+    per_day_rows = (
+        await session.execute(
+            select(local_date.label("d"), func.count())
+            .where(
+                ReviewLog.user_id == uid,
+                ReviewLog.review_datetime >= since_year,
+            )
+            .group_by(local_date)
+        )
+    ).all()
+    per_day = {r[0]: int(r[1]) for r in per_day_rows}
+
+    # 趋势的新学数：每卡首条日志的本地日期
+    first_log = (
+        select(
+            ReviewLog.card_id.label("card_id"),
+            func.min(ReviewLog.review_datetime).label("first_at"),
+        )
+        .where(ReviewLog.user_id == uid)
+        .group_by(ReviewLog.card_id)
+        .subquery()
+    )
+    since_trend = today_start - timedelta(days=29)
+    # 同一表达式对象复用于 SELECT 与 GROUP BY（两份内联写法会绑成两个
+    # interval 参数，PG 视为不同表达式报 GroupingError）
+    new_local_date = cast(first_log.c.first_at + tz_offset, Date)
+    new_rows = (
+        await session.execute(
+            select(new_local_date.label("d"), func.count())
+            .where(first_log.c.first_at >= since_trend)
+            .group_by(new_local_date)
+        )
+    ).all()
+    new_per_day = {r[0]: int(r[1]) for r in new_rows}
+
+    # 思考时长（30 天内带耗时的日志：均值 + 中位数）
+    dur_where = [
+        ReviewLog.user_id == uid,
+        ReviewLog.review_datetime >= since_trend,
+        ReviewLog.duration_ms.is_not(None),
+    ]
+    d30_avg = await session.scalar(select(func.avg(ReviewLog.duration_ms)).where(*dur_where))
+    d30_median = await session.scalar(
+        select(func.percentile_cont(0.5).within_group(ReviewLog.duration_ms)).where(*dur_where)
+    )
+    dur_samples = (
+        await session.scalar(select(func.count()).select_from(ReviewLog).where(*dur_where))
+        or 0
+    )
+
+    # 困难词：遗忘次数 Top 10
+    hard = (
+        await session.execute(
+            select(Word.headword, Card.lapses, Card.reps)
+            .join(Card, Card.word_id == Word.id)
+            .where(Card.user_id == uid, Card.reps > 0)
+            .order_by(Card.lapses.desc(), Card.reps.desc())
+            .limit(10)
+        )
+    ).all()
+
+    return InsightsOut(
+        heatmap=[HeatmapPoint(date=d, count=c) for d, c in sorted(per_day.items())],
+        trend=[
+            TrendPoint(
+                date=now_local.date() - timedelta(days=29 - i),
+                reviews=per_day.get(now_local.date() - timedelta(days=29 - i), 0),
+                new_words=new_per_day.get(now_local.date() - timedelta(days=29 - i), 0),
+            )
+            for i in range(30)
+        ],
+        duration=DurationStats(
+            d30_avg_ms=int(d30_avg) if d30_avg is not None else None,
+            d30_median_ms=int(d30_median) if d30_median is not None else None,
+            samples=int(dur_samples),
+        ),
+        hard_words=[
+            HardWordItem(headword=h, lapses=int(l or 0), reps=int(r or 0))
+            for h, l, r in hard
+        ],
+    )

@@ -252,7 +252,7 @@
 - [ ] 发音（初代 mp3 代理方案评估：/api/audio/word/{w}.mp3 + 美英切换）
 - [ ] 造句"专业模型"开关激活（接口参数位已留）
 - [ ] AI 提示生成（初代 /api/ai/generate-hint 同款：看释义想不起时的按需提示）
-- [ ] 打卡热力图 + 30 天趋势图 + 完整数据报告
+- [x] 打卡热力图 + 30 天趋势图（2026-08-23：/insights 页，含思考时长面板与困难词 Top；完整报告后续）
 - [ ] 部署上线（海外免费 Serverless 或国内轻量云）
 - [ ] 词书导出、单词编辑、批量操作
 - [x] FSRS 参数优化（用 review_logs 喂 py-fsrs optimizer 训练个人权重）（2026-08-22 提前落地：后台任务自动训练 ≥400 条首次/每+1000 条重训，fsrs_params 表按用户生效，scripts/verify_fsrs_optimizer.py 8/8 验证）

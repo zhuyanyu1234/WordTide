@@ -268,6 +268,19 @@ export const sentencesApi = {
   remove: (id: number) => api.delete(`api/sentences/${id}`),
 };
 
+// ===== 数据洞察 =====
+
+export interface Insights {
+  heatmap: { date: string; count: number }[];
+  trend: { date: string; reviews: number; new_words: number }[];
+  duration: { d30_avg_ms: number | null; d30_median_ms: number | null; samples: number };
+  hard_words: { headword: string; lapses: number; reps: number }[];
+}
+
+export const insightsApi = {
+  get: () => api.get("api/stats/insights").json<Insights>(),
+};
+
 // ===== 快速浏览 (F-BROWSE) =====
 
 export interface BrowseItem {
