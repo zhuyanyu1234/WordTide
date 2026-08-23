@@ -223,7 +223,9 @@ async def list_sentences(
                 )
             conds.append(Sentence.grade == grade_num)
     if search:
-        conds.append(Word.headword.ilike(f"%{search}%"))
+        # 转义 LIKE 元字符（\ % _）：用户输入按字面匹配，不当通配符
+        esc = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        conds.append(Word.headword.ilike(f"%{esc}%", escape="\\"))
 
     total = (
         await session.scalar(
