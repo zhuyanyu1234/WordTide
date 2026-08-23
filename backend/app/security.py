@@ -15,7 +15,6 @@ from typing import Annotated
 import bcrypt
 import jwt
 from fastapi import Cookie, Depends, HTTPException
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import JWT_EXPIRE_DAYS, JWT_SECRET

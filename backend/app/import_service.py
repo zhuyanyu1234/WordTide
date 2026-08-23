@@ -13,14 +13,12 @@ import time
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import AsyncGenerator
 
 import chardet
 from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ecdict import backfill_wordbook
-from app.models import Card, Word, Wordbook
+from app.models import Card, Word
 
 
 # ── 导入任务状态 ──────────────────────────────────────
