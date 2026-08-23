@@ -102,22 +102,12 @@ async def train_user(session_factory, user_id: int) -> dict:
         raw = await loop.run_in_executor(None, _train_sync, logs)
     except Exception as e:  # noqa: BLE001 — 训练失败不影响学习主流程
         log.exception("FSRS 训练失败 user=%s", user_id)
-        async with session_factory() as session:
-            row = await session.get(FsrsParams, user_id)
-            if row is None:
-                row = FsrsParams(user_id=user_id, parameters=[0.0] * PARAM_COUNT)
-                session.add(row)
-            row.status = "failed"
-            row.message = str(e)[:300]
-            row.review_count = n
-            from datetime import datetime, timezone
-
-            row.updated_at = datetime.now(timezone.utc)
-            await session.commit()
+        await _record_failure(session_factory, user_id, n, str(e))
         return {"status": "failed", "review_count": n, "error": str(e)[:200]}
 
     params = _sanity_clamp(raw)
     if params is None:
+        await _record_failure(session_factory, user_id, n, "invalid parameters produced")
         return {"status": "failed", "review_count": n, "error": "invalid parameters produced"}
 
     from datetime import datetime, timezone
@@ -143,6 +133,27 @@ async def train_user(session_factory, user_id: int) -> dict:
     return {"status": "ok", "review_count": n}
 
 
+async def _record_failure(session_factory, user_id: int, n: int, error: str) -> None:
+    """记录训练失败。已有可用权重时保留旧权重继续调度（status 不降级）。"""
+    from datetime import datetime, timezone
+
+    async with session_factory() as session:
+        row = await session.get(FsrsParams, user_id)
+        if row is None:
+            row = FsrsParams(
+                user_id=user_id, parameters=[0.0] * PARAM_COUNT, status="failed"
+            )
+            session.add(row)
+        elif row.status == "ok" and row.parameters:
+            row.message = f"上次重训失败，继续沿用旧权重：{error[:200]}"
+        else:
+            row.status = "failed"
+            row.message = error[:300]
+        row.review_count = n  # 顺带作为重试退避基准（下次 +RETRAIN_EVERY 再试）
+        row.updated_at = datetime.now(timezone.utc)
+        await session.commit()
+
+
 async def users_due_for_training(session: AsyncSession) -> list[tuple[int, int]]:
     """[(user_id, review_count)]：达到训练/重训阈值的非游客用户。"""
     counts = (
@@ -166,6 +177,10 @@ async def users_due_for_training(session: AsyncSession) -> list[tuple[int, int]]
         if prev is None:
             if n >= MIN_REVIEWS:
                 due.append((user_id, n))
-        elif n - prev.review_count >= RETRAIN_EVERY:
-            due.append((user_id, n))
+        elif prev.status == "ok":
+            if n - prev.review_count >= RETRAIN_EVERY:
+                due.append((user_id, n))
+        else:  # 从未成功训练过：有新复习数据就重试（不空转）
+            if n > prev.review_count:
+                due.append((user_id, n))
     return due

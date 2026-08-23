@@ -120,6 +120,8 @@ class Card(Base):
     )
     word: Mapped["Word"] = relationship("Word")
     state: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0)
+    # FSRS-6 学习步骤（Learning/Relearning 卡的进度，0 起；Review 后为 NULL）
+    step: Mapped[int | None] = mapped_column(SmallInteger)
     due: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

@@ -150,7 +150,7 @@ export default function Home() {
                 <div
                   key={s.label}
                   className={`py-4 pr-4 ${
-                    i === 1 || i === 2 ? "border-l pl-4" : ""
+                    i % 2 === 1 ? "border-l pl-4" : ""
                   } ${i >= 1 ? "sm:border-l sm:pl-4" : ""}`}
                 >
                   <p className="text-xs text-muted-foreground">{s.label}</p>

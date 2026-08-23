@@ -39,6 +39,7 @@ async def get_scheduler(session: AsyncSession, user_id: int) -> Scheduler:
 
 class CardFields(TypedDict):
     state: int
+    step: int | None
     due: datetime
     stability: float | None
     difficulty: float | None
@@ -58,9 +59,9 @@ class LogFields(TypedDict):
 def db_card_to_fsrs(db_card: DbCard) -> FsrsCard:
     """DB Card → py-fsrs Card（FSRS-6 字段映射）。
 
-    py-fsrs 6.x 没有 New=0 状态：新卡以 State.Learning + step=0 +
-    stability/difficulty=None（未初始化）表示；DB 中 0.0 即"未初始化"。
-    DB 不存 step，Learning/Relearning 卡回退到 step=0（重新走学习步骤）。
+    新卡以 State.Learning + step=0 + stability/difficulty=None（未初始化）表示；
+    DB 中 0.0 即"未初始化"。step 已入库（f0a1b2c3d4e5 迁移起），
+    存量旧行 step=NULL 视为 0，复习一次后写入真实值。
     """
     if db_card.reps == 0:
         # 新卡：让 fsrs 计算初始 stability/difficulty
@@ -75,7 +76,9 @@ def db_card_to_fsrs(db_card: DbCard) -> FsrsCard:
     state = State(db_card.state)
     return FsrsCard(
         state=state,
-        step=0 if state in (State.Learning, State.Relearning) else None,
+        step=(db_card.step if db_card.step is not None else 0)
+        if state in (State.Learning, State.Relearning)
+        else None,
         due=db_card.due,
         stability=db_card.stability,
         difficulty=db_card.difficulty,
@@ -96,6 +99,7 @@ def review_card(
     # 注意：state/rating 为 IntEnum，asyncpg 严格类型检查，需 int() 转换
     return {
         "state": int(new_fsrs_card.state),
+        "step": new_fsrs_card.step,
         "due": new_fsrs_card.due,
         "stability": new_fsrs_card.stability,
         "difficulty": new_fsrs_card.difficulty,
