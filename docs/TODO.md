@@ -272,3 +272,8 @@
 - 调研 LLM 厂商价格，注册一家拿 Key（DeepSeek/豆包，为 W5 铺路；推荐 DeepSeek V3）
 - 整理自己的英文词库文件，清理格式（一行一词最稳）
 - 看 Framer Motion 卡片动画示例，收藏 2-3 个动效参考
+
+### 商业化可行性备忘（2026-08-23，暂不实施）
+- 看广告得额度：技术可行但**不建议**——广告变现需接入穿山甲/优量汇（要企业主体+ICP备案），个人项目门槛高、收益极低
+- 可行路径是**付费额度/兑换码**：初代 ClingWord 已有完整设计（`docs/clingword-v1-openapi.json` 的 /api/redeem、/api/recharge），LLM 判句/题型按次计费，游客免费额度=现有 GUEST_SENTENCE_DAILY_LIMIT 模式，抄过来即可
+- 前置条件：先有公网部署+真实用户，再谈变现
