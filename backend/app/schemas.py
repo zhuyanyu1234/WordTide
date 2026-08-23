@@ -139,6 +139,8 @@ class ReviewRequest(BaseModel):
     card_id: int
     rating: int = Field(ge=1, le=4, description="1=Again 2=Hard 3=Good 4=Easy")
     mode: int = Field(default=0, ge=0, le=2, description="0=刷卡 1=浏览 2=拼写")
+    # 本次复习耗时（毫秒，前端计时上报），用于推荐记忆率计算
+    duration_ms: int | None = Field(default=None, ge=0, le=600_000)
 
 
 class ReviewResponse(BaseModel):
@@ -155,6 +157,7 @@ class SettingsOut(BaseModel):
     sentence_mode: bool
     push_spell: bool
     show_phonetic: bool
+    desired_retention: float
     llm_available: bool
 
 
@@ -164,6 +167,8 @@ class SettingsUpdate(BaseModel):
     sentence_mode: bool | None = None
     push_spell: bool | None = None
     show_phonetic: bool | None = None
+    # 期望记忆率：立即改变全部复习间隔
+    desired_retention: float | None = Field(default=None, ge=0.80, le=0.95)
 
 
 # ── 快速浏览（F-BROWSE） ──────────────────────────────

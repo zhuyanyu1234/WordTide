@@ -1,7 +1,7 @@
 """py-fsrs 6.x 封装 — FSRS 调度核心。
 
-多用户：每个用户可有独立优化权重（fsrs_params 表，由后台任务自动训练）。
-get_scheduler 按用户加载并缓存；无权重用户回落到默认参数。
+多用户两级回退：个人权重（fsrs_params[user]）→ 全局混合权重
+（fsrs_params[0]）→ 官方默认。desired_retention 按用户设置即时生效。
 """
 from typing import TypedDict
 
@@ -10,10 +10,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from datetime import datetime, timezone
 
 from app.models import Card as DbCard, FsrsParams
+from app.user_context import get_or_create_settings
 
-scheduler = Scheduler()  # 默认参数（未训练用户共用）
+scheduler = Scheduler()  # 默认参数（0.9 记忆率，脚本与兜底用）
 
-# 每用户 Scheduler 进程内缓存；训练完成后由 invalidate_scheduler 失效
+# 每用户 Scheduler 进程内缓存；训练/改记忆率后失效
 _schedulers: dict[int, Scheduler] = {}
 
 
@@ -21,18 +22,36 @@ def invalidate_scheduler(user_id: int) -> None:
     _schedulers.pop(user_id, None)
 
 
+def invalidate_all_schedulers() -> None:
+    """全局权重更新会改变所有无个人权重用户的回退，整体清缓存重建。"""
+    _schedulers.clear()
+
+
 async def get_scheduler(session: AsyncSession, user_id: int) -> Scheduler:
     cached = _schedulers.get(user_id)
     if cached is not None:
         return cached
+    # 两级回退：个人 → 全局 → 默认
     row = await session.get(FsrsParams, user_id)
-    if row is not None and row.status == "ok" and row.parameters:
-        try:
-            sched = Scheduler(parameters=row.parameters)
-        except Exception:
-            sched = scheduler
-    else:
-        sched = scheduler
+    if row is None or row.status != "ok" or not row.parameters:
+        from app.fsrs_optimizer import GLOBAL_USER_ID
+
+        row = await session.get(FsrsParams, GLOBAL_USER_ID)
+    parameters = (
+        row.parameters
+        if row is not None and row.status == "ok" and row.parameters
+        else None
+    )
+    settings = await get_or_create_settings(session, user_id)
+    retention = settings.desired_retention or 0.9
+    try:
+        sched = (
+            Scheduler(parameters=parameters, desired_retention=retention)
+            if parameters is not None
+            else Scheduler(desired_retention=retention)
+        )
+    except Exception:
+        sched = Scheduler(desired_retention=retention)
     _schedulers[user_id] = sched
     return sched
 

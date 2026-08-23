@@ -38,8 +38,8 @@ from app.security import hash_password
 API = "http://localhost:8000"
 EMAIL = "fsrs-opt-test@example.com"
 PASSWORD = "fsrs-opt-pass-1"
-N_CARDS = 80
-REVIEWS_PER_CARD = 8  # 80×8=640 ≥ 400 触发训练
+N_CARDS = 100
+REVIEWS_PER_CARD = 8  # 100×8=800 ≥ 750 触发训练（两级阈值对齐优化器真实下限）
 
 _passed = 0
 _failed = 0
@@ -136,6 +136,7 @@ async def seed_reviews(uid: int, until_reviews: int) -> None:
                         review_datetime=t,
                         elapsed_days=elapsed,
                         scheduled_datetime=prev_due,
+                        duration_ms=rng.randrange(1500, 25000),
                     )
                 )
                 total += 1
@@ -172,7 +173,7 @@ async def main() -> None:
     print("== 1. 阈值以下跳过 ==")
     await seed_reviews(uid, until_reviews=50)
     res = await fopt.train_user(async_session, uid)
-    check("不足 400 条 → skipped", res["status"] == "skipped", str(res))
+    check("不足 750 条 → skipped", res["status"] == "skipped", str(res))
 
     print("== 2. 补足历史并训练 ==")
     await seed_reviews(uid, until_reviews=N_CARDS * REVIEWS_PER_CARD)
@@ -180,10 +181,15 @@ async def main() -> None:
         n = await s.scalar(
             select(func.count(ReviewLog.id)).where(ReviewLog.user_id == uid)
         )
-    check(f"复习历史 {n} 条（≥400）", (n or 0) >= fopt.MIN_REVIEWS, f"n={n}")
+    check(f"复习历史 {n} 条（≥750）", (n or 0) >= fopt.MIN_REVIEWS, f"n={n}")
 
     res = await fopt.train_user(async_session, uid)
     check("训练返回 ok", res.get("status") == "ok", str(res))
+    check(
+        "推荐记忆率已计算",
+        res.get("recommended_retention") is not None,
+        f"recommended={res.get('recommended_retention')}",
+    )
     async with async_session() as s:
         row = await s.get(FsrsParams, uid)
     check(

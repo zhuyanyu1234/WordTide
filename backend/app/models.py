@@ -136,7 +136,10 @@ class Card(Base):
 
 class ReviewLog(Base):
     __tablename__ = "review_logs"
-    __table_args__ = (Index("idx_logs_time", "review_datetime"),)
+    __table_args__ = (
+        Index("idx_logs_time", "review_datetime"),
+        Index("idx_logs_user", "user_id", "review_datetime"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     user_id: Mapped[int] = mapped_column(BigInteger, nullable=False, default=1)
@@ -145,6 +148,8 @@ class ReviewLog(Base):
     )
     rating: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     mode: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0)
+    # 复习耗时（毫秒，前端计时上报）；推荐记忆率计算需要
+    duration_ms: Mapped[int | None] = mapped_column(Integer)
     review_datetime: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -190,11 +195,15 @@ class Setting(Base):
     sentence_mode: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     push_spell: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     show_phonetic: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # 期望记忆率（0.80-0.95）：立即影响全部复习间隔，不依赖训练
+    desired_retention: Mapped[float] = mapped_column(
+        nullable=False, default=0.9, server_default="0.9"
+    )
     current_book_id: Mapped[int | None] = mapped_column(BigInteger)
 
 
 class FsrsParams(Base):
-    """每用户的 FSRS 优化权重（后台任务用 review_logs 自动训练）。"""
+    """FSRS 优化权重：每用户一行；user_id=0 为全局混合权重（回退层）。"""
 
     __tablename__ = "fsrs_params"
 
@@ -202,8 +211,12 @@ class FsrsParams(Base):
     parameters: Mapped[list] = mapped_column(JSON, nullable=False)  # 21 维
     review_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     train_loss: Mapped[float | None] = mapped_column(nullable=True)
-    status: Mapped[str] = mapped_column(Text, nullable=False, default="ok")  # ok/failed
+    status: Mapped[str] = mapped_column(
+        Text, nullable=False, default="ok"
+    )  # ok/failed/insufficient
     message: Mapped[str | None] = mapped_column(Text)
+    # compute_optimal_retention 的推荐记忆率（需带耗时的日志积累后才可用）
+    recommended_retention: Mapped[float | None] = mapped_column(nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

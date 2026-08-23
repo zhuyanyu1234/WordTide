@@ -1,5 +1,6 @@
 """GET /api/feed + POST /api/review 路由。"""
 
+import asyncio
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -161,10 +162,16 @@ async def post_review(
         user_id=requester.user_id,
         rating=req.rating,
         mode=req.mode,
+        duration_ms=req.duration_ms,
         **log_fields,
     )
     session.add(review_log)
     await session.commit()
+
+    # 事件触发：FSRS 训练达标检查（异步，不阻塞响应）
+    from app.fsrs_auto_train import on_review
+
+    asyncio.create_task(on_review(requester.user_id))
 
     return ReviewResponse(
         card_id=card.id,

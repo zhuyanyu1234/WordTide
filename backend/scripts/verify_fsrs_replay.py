@@ -78,11 +78,12 @@ async def main() -> None:
                 skipped += 1
                 continue
             paths_seen.add(tuple(lg.rating for lg in logs))
-            sched = personal.get(card.user_id)
+            # 与 get_scheduler 同构的两级回退：个人 → 全局（user_id=0）→ 默认
+            sched = personal.get(card.user_id) or personal.get(0)
             if sched is not None:
                 personalized_checked = True
-                boundary = trained_at[card.user_id]
-                # 训练时刻前的日志按默认参数、之后按个人权重重放
+                boundary = trained_at.get(card.user_id) or trained_at[0]
+                # 权重生效时刻前的日志按默认参数、之后按该用户/全局权重重放
                 before = [lg for lg in logs if lg.review_datetime < boundary]
                 after = [lg for lg in logs if lg.review_datetime >= boundary]
                 final = replay(before, default_scheduler) if before else None

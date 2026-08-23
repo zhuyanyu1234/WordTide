@@ -254,7 +254,7 @@ interface FeedQueue {
   loadError: boolean;
   waitingNext: boolean;
   prefetchError: boolean;
-  score: (rating: number, mode?: number) => void;
+  score: (rating: number, mode?: number, durationMs?: number) => void;
   next: () => void;
   goBack: () => boolean;
   retryPrefetch: () => void;
@@ -357,10 +357,16 @@ function useFeedQueue(bookId: number): FeedQueue {
   }, [bookId, cards.length, currentIndex, retryTick, swapIn, setWaiting, fetchBatch]);
 
   const submitReviewWithRetry = useCallback(
-    async (cardId: number, rating: number, mode: number, card: FeedCard) => {
+    async (
+      cardId: number,
+      rating: number,
+      mode: number,
+      card: FeedCard,
+      durationMs?: number
+    ) => {
       for (let attempt = 0; attempt < 3; attempt++) {
         try {
-          await postReview(cardId, rating, mode);
+          await postReview(cardId, rating, mode, durationMs);
           return;
         } catch {
           if (attempt < 2)
@@ -380,7 +386,7 @@ function useFeedQueue(bookId: number): FeedQueue {
   );
 
   const score = useCallback(
-    (rating: number, mode = 0) => {
+    (rating: number, mode = 0, durationMs?: number) => {
       const card = cards[currentIndex];
       if (!card || scoredIdsRef.current.has(card.card_id)) return;
       scoredIdsRef.current.add(card.card_id);
@@ -392,7 +398,7 @@ function useFeedQueue(bookId: number): FeedQueue {
       setExcludeIds((prev) =>
         prev.includes(card.card_id) ? prev : [...prev, card.card_id]
       );
-      void submitReviewWithRetry(card.card_id, rating, mode, card);
+      void submitReviewWithRetry(card.card_id, rating, mode, card, durationMs);
     },
     [cards, currentIndex, submitReviewWithRetry]
   );
@@ -501,12 +507,19 @@ function LearnSession({ bookId }: { bookId: number }) {
   const [spellTries, setSpellTries] = useState(1);
   const [sentenceFor, setSentenceFor] = useState<FeedCard | null>(null);
   const spellInputRef = useRef<HTMLInputElement>(null);
+  // 当前卡片展示时刻：评分时计算复习耗时（推荐记忆率计算需要）
+  const cardShownAtRef = useRef<number>(0);
 
   const sentenceEnabled = (settings?.sentence_mode ?? true) && (settings?.llm_available ?? false);
   const showPhonetic = settings?.show_phonetic ?? true;
 
   const card = q.cards[q.currentIndex];
   const nextCard = q.cards[q.currentIndex + 1];
+
+  // 换卡即重置计时（评分时计算本次复习耗时）
+  useEffect(() => {
+    cardShownAtRef.current = Date.now();
+  }, [card?.card_id]);
 
   const goNext = useCallback(() => {
     setPhase("front");
@@ -525,7 +538,8 @@ function LearnSession({ bookId }: { bookId: number }) {
   const rate = useCallback(
     (rating: number) => {
       if (!card) return;
-      q.score(rating, card.spell ? 2 : 0);
+      const durationMs = Date.now() - cardShownAtRef.current;
+      q.score(rating, card.spell ? 2 : 0, durationMs > 0 ? durationMs : undefined);
       if (card.spell) {
         setSpellSettled(rating);
       } else {

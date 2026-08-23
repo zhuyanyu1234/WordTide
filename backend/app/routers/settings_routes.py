@@ -23,6 +23,7 @@ def _to_out(s) -> SettingsOut:
         sentence_mode=s.sentence_mode,
         push_spell=s.push_spell,
         show_phonetic=s.show_phonetic,
+        desired_retention=s.desired_retention,
         llm_available=llm_available(),
     )
 
@@ -42,8 +43,16 @@ async def update_settings(
     session: AsyncSession = Depends(get_session),
 ):
     s = await get_or_create_settings(session, requester.user_id)
+    retention_changed = body.desired_retention is not None and (
+        body.desired_retention != s.desired_retention
+    )
     data = body.model_dump(exclude_unset=True)
     for k, v in data.items():
         setattr(s, k, v)
     await session.commit()
+    if retention_changed:
+        # 记忆率即时生效：清掉该用户的 Scheduler 缓存，下次请求按新值重建
+        from app.fsrs_service import invalidate_scheduler
+
+        invalidate_scheduler(requester.user_id)
     return _to_out(s)

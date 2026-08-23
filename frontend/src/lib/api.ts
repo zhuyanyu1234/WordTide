@@ -194,10 +194,13 @@ export async function fetchFeed(
 export async function postReview(
   cardId: number,
   rating: number,
-  mode = 0
+  mode = 0,
+  durationMs?: number
 ): Promise<ReviewResponse> {
   return api
-    .post("api/review", { json: { card_id: cardId, rating, mode } })
+    .post("api/review", {
+      json: { card_id: cardId, rating, mode, duration_ms: durationMs },
+    })
     .json<ReviewResponse>();
 }
 
@@ -208,6 +211,7 @@ export interface Settings {
   sentence_mode: boolean;
   push_spell: boolean;
   show_phonetic: boolean;
+  desired_retention: number;
   llm_available: boolean;
 }
 
@@ -327,6 +331,36 @@ export const spellApi = {
     api
       .post("api/spell/check", { json: { word_id: wordId, answer, writeback } })
       .json<SpellCheckResponse>(),
+};
+
+// ===== FSRS 优化 =====
+
+export interface FsrsTierStatus {
+  active: boolean;
+  review_count: number;
+  min_required: number;
+  next_train_at_reviews: number;
+  status: string;
+  trained_at: string | null;
+}
+
+export interface FsrsStatus {
+  personalized: boolean;
+  tier: "personal" | "global" | "default";
+  personal: FsrsTierStatus;
+  global: FsrsTierStatus;
+  recommended_retention: number | null;
+  desired_retention: number;
+}
+
+export interface OptimizeResult {
+  personal: { triggered: boolean; status: string; detail: string };
+  global: { triggered: boolean; status: string; detail: string };
+}
+
+export const fsrsApi = {
+  status: () => api.get("api/fsrs/status").json<FsrsStatus>(),
+  optimize: () => api.post("api/fsrs/optimize").json<OptimizeResult>(),
 };
 
 // ===== 统计 =====
