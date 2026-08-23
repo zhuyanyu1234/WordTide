@@ -38,6 +38,7 @@ RETRAIN_EVERY = 300  # 个人重训增量
 GLOBAL_MIN_REVIEWS = 2000  # 全局首次训练
 GLOBAL_RETRAIN_EVERY = 2000  # 全局重训增量
 GLOBAL_TRAIN_DEBOUNCE = 3600.0  # 全局训练最小间隔（秒）
+RETRY_BACKOFF = 25  # failed/insufficient 后至少再攒 N 条新日志才重试（防空转）
 PARAM_COUNT = 21  # FSRS-6 权重维度
 _INSUFFICIENT_EPS = 1e-9  # 产出与默认参数偏差小于此值 → 判定优化器未真正训练
 
@@ -104,14 +105,21 @@ def _train_sync(logs: list[ReviewLog]) -> list[float]:
 
 
 def _recommended_retention_sync(logs: list[ReviewLog], params: list[float]) -> float | None:
-    """compute_optimal_retention 要求全部日志带耗时且 ≥512 条，不满足返回 None。"""
+    """compute_optimal_retention 要求全部日志带耗时且 ≥512 条，不满足返回 None。
+
+    产出夹到产品允许区间 [0.80, 0.95]（原值可能低至 0.7，
+    低于设置接口/滑杆下限，直接透出会让「应用建议」变成 422）。"""
     from fsrs.optimizer import Optimizer
 
     with_dur = [l for l in logs if l.review_duration is not None]
     if len(with_dur) < 512:
         return None
     try:
-        return float(Optimizer(with_dur).compute_optimal_retention(params))
+        raw = float(Optimizer(with_dur).compute_optimal_retention(params))
+        clamped = min(max(raw, 0.80), 0.95)
+        if clamped != raw:
+            log.info("推荐记忆率 %s 超出滑杆范围，已夹到 %s", raw, clamped)
+        return clamped
     except Exception:  # noqa: BLE001 — 推荐值是锦上添花，失败不阻塞训练
         log.exception("compute_optimal_retention 失败")
         return None
@@ -278,7 +286,7 @@ async def user_due_for_training(session: AsyncSession, user_id: int) -> bool:
         return n >= MIN_REVIEWS
     if prev.status == "ok":
         return n - prev.review_count >= RETRAIN_EVERY
-    return n > prev.review_count  # failed/insufficient：有新数据即重试
+    return n - prev.review_count >= RETRY_BACKOFF  # failed/insufficient 退避重试
 
 
 async def global_due_for_training(session: AsyncSession) -> bool:
@@ -296,7 +304,7 @@ async def global_due_for_training(session: AsyncSession) -> bool:
     n = await count_reviews(session, GLOBAL_USER_ID)
     if row is None:
         return n >= GLOBAL_MIN_REVIEWS
-    return n > row.review_count
+    return n - row.review_count >= RETRY_BACKOFF
 
 
 async def users_due_for_training(session: AsyncSession) -> list[tuple[int, int]]:
@@ -327,6 +335,6 @@ async def users_due_for_training(session: AsyncSession) -> list[tuple[int, int]]
             if n - prev.review_count >= RETRAIN_EVERY:
                 due.append((user_id, n))
         else:
-            if n > prev.review_count:
+            if n - prev.review_count >= RETRY_BACKOFF:
                 due.append((user_id, n))
     return due

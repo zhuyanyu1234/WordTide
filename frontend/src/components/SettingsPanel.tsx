@@ -168,8 +168,10 @@ export function SettingsPanel({
 
   const applyRecommended = () => {
     if (recommended == null) return;
-    setRetentionDraft(recommended);
-    onPatch({ desired_retention: recommended });
+    // 后端已夹到 [0.80,0.95]，此处再兜一层防越界 PUT
+    const v = Math.min(0.95, Math.max(0.8, recommended));
+    setRetentionDraft(v);
+    onPatch({ desired_retention: v });
   };
 
   return (
