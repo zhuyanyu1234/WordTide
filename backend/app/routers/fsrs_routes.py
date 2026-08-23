@@ -66,7 +66,7 @@ def _tier(row: FsrsParams | None, n: int, min_required: int, retrain: int) -> Ti
         min_required=min_required,
         next_train_at_reviews=row.review_count + retrain
         if row.status == "ok"
-        else max(row.review_count + 1, min_required),
+        else max(row.review_count + fopt.RETRY_BACKOFF, min_required),
         status=row.status,
         trained_at=row.updated_at,
     )

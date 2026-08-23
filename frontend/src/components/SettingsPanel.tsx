@@ -146,8 +146,8 @@ export function SettingsPanel({
       else parts.push(`全局：${res.global.detail}`);
       setOptimizeMsg(parts.join(" · "));
       if (res.personal.triggered || res.global.triggered) {
-        // 训练在后台进行，几秒后刷新状态
-        setTimeout(refreshFsrs, 4000);
+        // 训练在后台进行（约 10-30s），分三次轮询状态
+        [4000, 9000, 16000].forEach((d) => setTimeout(refreshFsrs, d));
       }
     } catch (e) {
       setOptimizeMsg(await apiErrorMessage(e));

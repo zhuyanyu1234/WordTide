@@ -279,7 +279,9 @@ async def _train(
 
 
 async def user_due_for_training(session: AsyncSession, user_id: int) -> bool:
-    """单个用户是否达到训练/重训阈值。"""
+    """单个用户是否达到训练/重训阈值（游客/全局哨兵走专用入口）。"""
+    if user_id in (GUEST_USER_ID, GLOBAL_USER_ID):
+        return False
     n = await count_reviews(session, user_id)
     prev = await _load_params_row(session, user_id)
     if prev is None:
