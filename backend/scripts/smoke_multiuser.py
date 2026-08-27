@@ -6,6 +6,8 @@
 """
 
 import asyncio
+import os
+import secrets
 import sys
 from pathlib import Path
 
@@ -25,8 +27,10 @@ from app.security import hash_password, hash_token, new_token
 FRONT = "http://localhost:3000"
 API = "http://localhost:8000"
 EMAIL = "smoke-test@example.com"
-PASSWORD = "smoke-pass-123"
-NEW_PASSWORD = "smoke-pass-456"
+PASSWORD = os.getenv("SMOKE_PASSWORD") or secrets.token_urlsafe(12)
+NEW_PASSWORD = os.getenv("SMOKE_NEW_PASSWORD") or secrets.token_urlsafe(12)
+while NEW_PASSWORD == PASSWORD:
+    NEW_PASSWORD = secrets.token_urlsafe(12)
 
 _passed = 0
 _failed = 0
@@ -116,7 +120,7 @@ async def main() -> None:
 
         r = await guest.post(
             f"{API}/api/auth/login",
-            json={"email": EMAIL, "password": "wrong-password"},
+            json={"email": EMAIL, "password": secrets.token_urlsafe(10)},
         )
         check("错误密码登录 401", r.status_code == 401, f"status={r.status_code}")
 
@@ -213,7 +217,7 @@ async def main() -> None:
 
         r = await user.post(
             f"{API}/api/auth/password",
-            json={"old_password": "wrong-old", "new_password": NEW_PASSWORD},
+            json={"old_password": secrets.token_urlsafe(10), "new_password": NEW_PASSWORD},
         )
         check("错误旧密码改密 400", r.status_code == 400, f"status={r.status_code}")
 
@@ -282,7 +286,7 @@ async def main() -> None:
 
         r = await c.post(
             f"{API}/api/auth/reset",
-            json={"token": token, "new_password": "another-pass-1"},
+            json={"token": token, "new_password": secrets.token_urlsafe(10)},
         )
         check("重置 token 不可复用", r.status_code == 400, f"status={r.status_code}")
 

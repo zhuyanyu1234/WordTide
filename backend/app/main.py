@@ -10,6 +10,7 @@ load_dotenv()
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.config import ALLOWED_ORIGINS
 from app.fsrs_auto_train import start_fsrs_optimizer_task
 from app.guest_reset import start_guest_reset_task
 from app.routers import (
@@ -51,7 +52,7 @@ async def security_headers(request: Request, call_next):
 # 一期仅本地前端（Next.js @ localhost:3000）跨域调用
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

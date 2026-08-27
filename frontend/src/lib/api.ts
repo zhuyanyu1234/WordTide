@@ -1,7 +1,7 @@
 import ky, { HTTPError } from "ky";
 
 const api = ky.create({
-  prefix: "http://localhost:8000",
+  prefix: process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000",
   timeout: 30_000,
   credentials: "include",
 });
@@ -33,7 +33,7 @@ export async function apiErrorMessage(e: unknown, fallback = "请求失败，请
     return fallback;
   }
   if (e instanceof Error && /fetch|network|failed to/i.test(e.message)) {
-    return "网络错误：无法连接后端服务，请确认 API 已启动（localhost:8000）";
+    return "网络错误：无法连接后端服务，请确认 API 已启动";
   }
   return fallback;
 }

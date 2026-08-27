@@ -7,6 +7,7 @@
 """
 
 import asyncio
+import secrets
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -37,7 +38,7 @@ from app.security import hash_password
 
 API = "http://localhost:8000"
 EMAIL = "fsrs-opt-test@example.com"
-PASSWORD = "fsrs-opt-pass-1"
+PASSWORD = secrets.token_urlsafe(12)
 N_CARDS = 100
 REVIEWS_PER_CARD = 8  # 100×8=800 ≥ 750 触发训练（两级阈值对齐优化器真实下限）
 

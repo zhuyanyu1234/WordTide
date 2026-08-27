@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import mailer
 from app import rate_limit as rl
-from app.config import COOKIE_SECURE, JWT_EXPIRE_DAYS, smtp_available
+from app.config import COOKIE_DOMAIN, COOKIE_SECURE, JWT_EXPIRE_DAYS, smtp_available
 from app.database import get_session
 from app.models import User
 from app.schemas import (
@@ -49,6 +49,7 @@ def _set_auth_cookie(response: Response, token: str) -> None:
         samesite="lax",
         secure=COOKIE_SECURE,  # 本地 HTTP 开发关闭；HTTPS 部署设 COOKIE_SECURE=true
         path="/",
+        domain=COOKIE_DOMAIN,  # 同域部署为 None（host-only）；跨子域时填 .your-domain.com
     )
 
 
@@ -151,7 +152,7 @@ async def login(
 
 @router.post("/logout")
 async def logout(response: Response):
-    response.delete_cookie(COOKIE_NAME, path="/")
+    response.delete_cookie(COOKIE_NAME, path="/", domain=COOKIE_DOMAIN)
     return {"message": "已退出登录"}
 
 

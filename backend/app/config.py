@@ -50,6 +50,13 @@ COOKIE_SECURE: bool = os.getenv("COOKIE_SECURE", "").strip().lower() in (
     "on",
 )
 
+# CORS 允许的源（生产填真实前端域名，逗号分隔）；默认本地开发
+_allowed_origins = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "").split(",") if o.strip()]
+ALLOWED_ORIGINS: list[str] = _allowed_origins or ["http://localhost:3000"]
+
+# 登录 Cookie 的 Domain：同域部署留空（host-only 即可）；跨子域（frontend 与 api 不同子域）时填 .your-domain.com
+COOKIE_DOMAIN: str | None = os.getenv("COOKIE_DOMAIN") or None
+
 
 def smtp_available() -> bool:
     return bool(SMTP_HOST and SMTP_USER and SMTP_PASS)

@@ -33,3 +33,4 @@ pgdata/
 
 # Agent runtime state (session continuation files)
 .omo/
+.mimosa/
